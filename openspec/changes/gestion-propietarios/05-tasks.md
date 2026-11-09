@@ -50,12 +50,12 @@ Chain strategy: feature-branch-chain (resuelto por el usuario)
 
 ## Phase 3: Use Cases
 
-- [ ] 3.1 Test `list_propietarios_usecase_test.dart` (mocktail) → `PagedPropietarios`.
-- [ ] 3.2 Crear `domain/usecases/list_propietarios_usecase.dart`.
-- [ ] 3.3 Test `update_propietario_usecase_test.dart`: validación, existencia, inmutabilidad `id/fechaAlta/estado`.
-- [ ] 3.4 Crear `domain/usecases/update_propietario_usecase.dart`.
-- [ ] 3.5 Test `reactivate_propietario_usecase_test.dart` (REQ-004).
-- [ ] 3.6 Crear `domain/usecases/reactivate_propietario_usecase.dart`.
+- [x] 3.1 Test `list_propietarios_usecase_test.dart` (mocktail) → `PagedPropietarios`.
+- [x] 3.2 Crear `domain/usecases/list_propietarios_usecase.dart`.
+- [x] 3.3 Test `update_propietario_usecase_test.dart`: validación, existencia, inmutabilidad `id/fechaAlta/estado`.
+- [x] 3.4 Crear `domain/usecases/update_propietario_usecase.dart`.
+- [x] 3.5 Test `reactivate_propietario_usecase_test.dart` (REQ-004).
+- [x] 3.6 Crear `domain/usecases/reactivate_propietario_usecase.dart`.
 
 ## Phase 4: Providers & Router
 
