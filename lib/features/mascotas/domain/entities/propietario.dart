@@ -34,18 +34,22 @@ class Propietario {
     bool? estado,
     DateTime? fechaAlta,
     DateTime? fechaBaja,
+    bool clearDni = false,
+    bool clearEmail = false,
+    bool clearDireccion = false,
+    bool clearFechaBaja = false,
   }) {
     return Propietario(
       id: id ?? this.id,
       nombre: nombre ?? this.nombre,
       apellido: apellido ?? this.apellido,
-      dni: dni ?? this.dni,
+      dni: clearDni ? null : (dni ?? this.dni),
       telefono: telefono ?? this.telefono,
-      email: email ?? this.email,
-      direccion: direccion ?? this.direccion,
+      email: clearEmail ? null : (email ?? this.email),
+      direccion: clearDireccion ? null : (direccion ?? this.direccion),
       estado: estado ?? this.estado,
       fechaAlta: fechaAlta ?? this.fechaAlta,
-      fechaBaja: fechaBaja ?? this.fechaBaja,
+      fechaBaja: clearFechaBaja ? null : (fechaBaja ?? this.fechaBaja),
     );
   }
 }

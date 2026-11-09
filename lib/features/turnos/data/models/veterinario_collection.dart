@@ -5,24 +5,6 @@ part 'veterinario_collection.g.dart';
 
 @HiveType(typeId: 4, adapterName: 'VeterinarioCollectionAdapter')
 class VeterinarioCollection extends HiveObject {
-  @HiveField(0)
-  final String id;
-
-  @HiveField(1)
-  final String nombre;
-
-  @HiveField(2)
-  final String? especialidad;
-
-  @HiveField(3)
-  final bool activo;
-
-  @HiveField(4)
-  final DateTime fechaAlta;
-
-  @HiveField(5)
-  final DateTime? fechaBaja;
-
   VeterinarioCollection({
     required this.id,
     required this.nombre,
@@ -43,6 +25,24 @@ class VeterinarioCollection extends HiveObject {
       fechaBaja: entity.fechaBaja,
     );
   }
+
+  @HiveField(3)
+  final bool activo;
+
+  @HiveField(2)
+  final String? especialidad;
+
+  @HiveField(4)
+  final DateTime fechaAlta;
+
+  @HiveField(5)
+  final DateTime? fechaBaja;
+
+  @HiveField(0)
+  final String id;
+
+  @HiveField(1)
+  final String nombre;
 
   /// Convert from Hive collection to domain entity
   Veterinario toEntity() {

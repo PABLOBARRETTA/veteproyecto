@@ -128,4 +128,59 @@ void main() {
       expect(prop1.dni, isNot(equals(prop2.dni)));
     });
   });
+
+  group('Propietario.copyWith — limpiar campos opcionales (REQ-002 Esc.3)', () {
+    final base = Propietario(
+      id: 'p1',
+      nombre: 'Juan',
+      apellido: 'Pérez',
+      dni: '12345678',
+      telefono: '555',
+      email: 'juan@example.com',
+      direccion: 'Calle 1',
+      estado: false,
+      fechaAlta: DateTime(2024, 1, 1),
+      fechaBaja: DateTime(2024, 2, 1),
+    );
+
+    test('clearDni deja dni nulo sin tocar el resto', () {
+      final updated = base.copyWith(clearDni: true);
+
+      expect(updated.dni, isNull);
+      expect(updated.email, 'juan@example.com');
+      expect(updated.direccion, 'Calle 1');
+      expect(updated.fechaBaja, DateTime(2024, 2, 1));
+    });
+
+    test('clearEmail deja email nulo y conserva el dni', () {
+      final updated = base.copyWith(clearEmail: true);
+
+      expect(updated.email, isNull);
+      expect(updated.dni, '12345678');
+    });
+
+    test('clearDireccion deja direccion nula', () {
+      final updated = base.copyWith(clearDireccion: true);
+
+      expect(updated.direccion, isNull);
+      expect(updated.email, 'juan@example.com');
+    });
+
+    test('clearFechaBaja deja fechaBaja nula y conserva estado', () {
+      final updated = base.copyWith(clearFechaBaja: true);
+
+      expect(updated.fechaBaja, isNull);
+      expect(updated.estado, isFalse);
+    });
+
+    test('sin flags conserva todos los valores originales', () {
+      final updated = base.copyWith(nombre: 'Pedro');
+
+      expect(updated.nombre, 'Pedro');
+      expect(updated.dni, '12345678');
+      expect(updated.email, 'juan@example.com');
+      expect(updated.direccion, 'Calle 1');
+      expect(updated.fechaBaja, DateTime(2024, 2, 1));
+    });
+  });
 }
