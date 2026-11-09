@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:veteproyecto/core/ui/tokens/tokens.dart';
+import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
+import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
+import 'package:veteproyecto/features/turnos/presentation/helpers/agenda_grouping.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/turno_form_page.dart';
+import 'package:veteproyecto/features/turnos/presentation/widgets/lista_espera_panel.dart';
+import 'package:veteproyecto/features/turnos/presentation/widgets/veterinario_dropdown.dart';
+
+/// Vista activa de la agenda (04-design.md §9, REQ-008).
+enum AgendaVista { diario, semanal, mensual }
+
+typedef _Rango = ({DateTime inicio, DateTime fin});
+
+/// Página de agenda con vistas diaria/semanal/mensual (T4.3.1/T4.3.2).
+///
+/// El estado de vista es local (no se agrega un provider nuevo, instrucción
+/// explícita del pedido): cada vista calcula su propio rango y lo consulta
+/// vía [turnosByRangoFechaProvider], por lo que cambiar de vista SÍ dispara
+/// una nueva consulta (parámetro de family distinto) — ver aclaración en
+/// 06-apply-progress.md §28.
+class AgendaPage extends ConsumerStatefulWidget {
+  const AgendaPage({super.key});
+
+  @override
+  ConsumerState<AgendaPage> createState() => _AgendaPageState();
+}
+
+class _AgendaPageState extends ConsumerState<AgendaPage> {
+  AgendaVista _vista = AgendaVista.diario;
+
+  _Rango _rangoPara(AgendaVista vista, DateTime fecha) => switch (vista) {
+        AgendaVista.diario => (
+            inicio: DateTime(fecha.year, fecha.month, fecha.day),
+            fin: DateTime(fecha.year, fecha.month, fecha.day + 1),
+          ),
+        AgendaVista.semanal => _rangoSemanal(fecha),
+        AgendaVista.mensual => (
+            inicio: DateTime(fecha.year, fecha.month, 1),
+            fin: DateTime(fecha.year, fecha.month + 1, 1),
+          ),
+      };
+
+  _Rango _rangoSemanal(DateTime fecha) {
+    final lunes = fecha.subtract(Duration(days: fecha.weekday - 1));
+    final inicio = DateTime(lunes.year, lunes.month, lunes.day);
+    return (inicio: inicio, fin: inicio.add(const Duration(days: 7)));
+  }
+
+  void _navegar(int delta) {
+    final fecha = ref.read(selectedDateProvider);
+    final nueva = switch (_vista) {
+      AgendaVista.diario => fecha.add(Duration(days: delta)),
+      AgendaVista.semanal => fecha.add(Duration(days: 7 * delta)),
+      AgendaVista.mensual => DateTime(fecha.year, fecha.month + delta, fecha.day),
+    };
+    ref.read(selectedDateProvider.notifier).state = nueva;
+  }
+
+  String _formatPeriodo(DateTime fecha) {
+    try {
+      return switch (_vista) {
+        AgendaVista.diario => DateFormat('dd MMM yyyy', 'es').format(fecha),
+        AgendaVista.semanal => _formatRangoSemanal(fecha),
+        AgendaVista.mensual => DateFormat('MMMM yyyy', 'es').format(fecha),
+      };
+    } catch (_) {
+      return fecha.toString();
+    }
+  }
+
+  String _formatRangoSemanal(DateTime fecha) {
+    final rango = _rangoSemanal(fecha);
+    final ultimoDia = rango.fin.subtract(const Duration(days: 1));
+    final formatoCorto = DateFormat('dd MMM', 'es');
+    return '${formatoCorto.format(rango.inicio)} - ${formatoCorto.format(ultimoDia)}';
+  }
+
+  // Fallback sin locale si 'es' no está inicializado (mismo patrón que date_picker_field.dart).
+  String _formatDiaCorto(DateTime dia) {
+    try {
+      return DateFormat('EEE dd', 'es').format(dia);
+    } catch (_) {
+      return '${dia.day.toString().padLeft(2, '0')}/${dia.month.toString().padLeft(2, '0')}';
+    }
+  }
+
+  Future<void> _abrirNuevoTurno(_Rango rango) async {
+    final resultado = await Navigator.of(context).push<Turno>(
+      MaterialPageRoute(builder: (_) => const TurnoFormPage()),
+    );
+    if (resultado != null) {
+      ref.invalidate(turnosByRangoFechaProvider(rango));
+    }
+  }
+
+  void _irAVistaDiaria(DateTime dia) {
+    ref.read(selectedDateProvider.notifier).state = dia;
+    setState(() => _vista = AgendaVista.diario);
+  }
+
+  /// Cableado cancelación → propuesta (04-design.md §6.3/§9, REQ-003/REQ-006):
+  /// invoca el caso de uso y publica la `PromocionPropuesta` resultante en
+  /// `promocionPropuestaProvider`, que `ListaEsperaPanel` consume. No promueve
+  /// a nadie: la confirmación sigue siendo explícita del operador (REQ-007).
+  Future<void> _cancelarTurno(Turno turno) async {
+    try {
+      final resultado = await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
+      ref.read(promocionPropuestaProvider.notifier).state =
+          resultado.promocionPropuesta;
+      ref.invalidate(turnosByRangoFechaProvider);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cancelar el turno: $e')),
+      );
+    }
+  }
+
+  /// Cableado ausente → propuesta (03-spec.md REQ-006 Esc.6.2, ADR-2):
+  /// marca el turno confirmado como `ausente` y publica la
+  /// `PromocionPropuesta` resultante para que `ListaEsperaPanel` la muestre.
+  /// Tampoco promueve a nadie: la confirmación es explícita del operador.
+  Future<void> _marcarAusente(Turno turno) async {
+    try {
+      final resultado =
+          await ref.read(markTurnoAusenteUseCaseProvider).call(turno.id);
+      ref.read(promocionPropuestaProvider.notifier).state =
+          resultado.promocionPropuesta;
+      ref.invalidate(turnosByRangoFechaProvider);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo marcar el turno como ausente: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fecha = ref.watch(selectedDateProvider);
+    final veterinarioId = ref.watch(selectedVeterinarioIdProvider);
+    final rango = _rangoPara(_vista, fecha);
+    final turnosAsync = ref.watch(turnosByRangoFechaProvider(rango));
+
+    return Scaffold(
+      appBar: const VeteAppBar(title: 'Agenda'),
+      body: Column(
+        children: [
+          _buildCabecera(fecha),
+          const ListaEsperaPanel(),
+          Expanded(
+            child: turnosAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) => Center(
+                child: Text('Error al cargar turnos: $error'),
+              ),
+              data: (turnos) {
+                final filtrados = veterinarioId == null
+                    ? turnos
+                    : turnos.where((t) => t.veterinarioId == veterinarioId).toList();
+                return switch (_vista) {
+                  AgendaVista.diario => _buildVistaDiaria(fecha, filtrados, rango),
+                  AgendaVista.semanal => _buildVistaSemanal(rango, filtrados),
+                  AgendaVista.mensual => _buildVistaMensual(fecha, filtrados),
+                };
+              },
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        key: const Key('fab_nuevo_turno'),
+        onPressed: () => _abrirNuevoTurno(rango),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildCabecera(DateTime fecha) {
+    return Padding(
+      padding: const EdgeInsets.all(VeteSpacing.md),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('btn_periodo_anterior'),
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => _navegar(-1),
+              ),
+              Expanded(
+                child: Text(
+                  _formatPeriodo(fecha),
+                  key: const Key('texto_periodo_activo'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              IconButton(
+                key: const Key('btn_periodo_siguiente'),
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () => _navegar(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: VeteSpacing.sm),
+          SegmentedButton<AgendaVista>(
+            key: const Key('selector_vista'),
+            segments: const [
+              ButtonSegment(value: AgendaVista.diario, label: Text('Diario')),
+              ButtonSegment(value: AgendaVista.semanal, label: Text('Semanal')),
+              ButtonSegment(value: AgendaVista.mensual, label: Text('Mensual')),
+            ],
+            selected: {_vista},
+            onSelectionChanged: (seleccion) => setState(() => _vista = seleccion.first),
+          ),
+          const SizedBox(height: VeteSpacing.sm),
+          VeterinarioDropdown(
+            value: ref.watch(selectedVeterinarioIdProvider),
+            onChanged: (v) => ref.read(selectedVeterinarioIdProvider.notifier).state = v,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVistaDiaria(DateTime fecha, List<Turno> turnos, _Rango rango) {
+    final grupos = groupTurnosByHora(fecha, turnos);
+    return ListView.builder(
+      key: const Key('lista_vista_diaria'),
+      itemCount: 24,
+      itemBuilder: (context, hora) {
+        final turnosHora = grupos[hora] ?? const <Turno>[];
+        return ListTile(
+          key: Key('franja_hora_$hora'),
+          title: Text('${hora.toString().padLeft(2, '0')}:00'),
+          subtitle: turnosHora.isEmpty
+              ? const Text('Sin turnos')
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: turnosHora.map((t) => _buildTurnoCard(t)).toList(),
+                ),
+          onTap: turnosHora.isEmpty ? () => _abrirNuevoTurno(rango) : null,
+        );
+      },
+    );
+  }
+
+  Widget _buildVistaSemanal(_Rango rango, List<Turno> turnos) {
+    final grupos = groupTurnosByDia(turnos);
+    final dias = List.generate(7, (i) => rango.inicio.add(Duration(days: i)));
+    return SingleChildScrollView(
+      key: const Key('vista_semanal'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: dias.map((dia) {
+          final turnosDia = grupos[DateTime(dia.year, dia.month, dia.day)] ?? const <Turno>[];
+          return SizedBox(
+            key: Key('columna_dia_${dia.year}-${dia.month}-${dia.day}'),
+            width: 140,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(VeteSpacing.sm),
+                  child: Text(_formatDiaCorto(dia)),
+                ),
+                ...turnosDia.map((t) => _buildTurnoCard(t)),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildVistaMensual(DateTime fecha, List<Turno> turnos) {
+    final grupos = groupTurnosByDia(turnos);
+    final diasEnMes = DateTime(fecha.year, fecha.month + 1, 0).day;
+    return GridView.builder(
+      key: const Key('grid_vista_mensual'),
+      padding: const EdgeInsets.all(VeteSpacing.md),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7),
+      itemCount: diasEnMes,
+      itemBuilder: (context, index) {
+        final dia = DateTime(fecha.year, fecha.month, index + 1);
+        final turnosDia = grupos[dia] ?? const <Turno>[];
+        return InkWell(
+          key: Key('celda_dia_${dia.day}'),
+          onTap: () => _irAVistaDiaria(dia),
+          child: Card(
+            child: Stack(
+              children: [
+                Center(child: Text('${dia.day}')),
+                if (turnosDia.isNotEmpty)
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: CircleAvatar(
+                      radius: 10,
+                      child: Text(
+                        '${turnosDia.length}',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTurnoCard(Turno turno) {
+    final puedeCancelarse =
+        turno.estado.canTransitionTo(TurnoEstado.cancelado);
+    final puedeMarcarseAusente =
+        turno.estado.canTransitionTo(TurnoEstado.ausente);
+    final acciones = <Widget>[
+      if (puedeMarcarseAusente)
+        IconButton(
+          key: Key('btn_marcar_ausente_${turno.id}'),
+          tooltip: 'Marcar ausente',
+          icon: const Icon(Icons.person_off),
+          onPressed: () => _marcarAusente(turno),
+        ),
+      if (puedeCancelarse)
+        IconButton(
+          key: Key('btn_cancelar_turno_${turno.id}'),
+          tooltip: 'Cancelar turno',
+          icon: const Icon(Icons.event_busy),
+          onPressed: () => _cancelarTurno(turno),
+        ),
+    ];
+    return Card(
+      key: Key('turno_card_${turno.id}'),
+      child: ListTile(
+        title: Text(turno.motivo),
+        subtitle: Text(DateFormat('HH:mm').format(turno.fechaHoraInicio)),
+        trailing: acciones.isEmpty
+            ? null
+            : Row(mainAxisSize: MainAxisSize.min, children: acciones),
+      ),
+    );
+  }
+}

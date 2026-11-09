@@ -1,0 +1,435 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
+import 'package:veteproyecto/core/services/storage_monitor.dart';
+import 'package:veteproyecto/core/ui/tokens/tokens.dart';
+import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
+import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+
+class ConsultaFormPage extends ConsumerStatefulWidget {
+  final String mascotaId;
+  final Consulta? existingConsulta;
+
+  const ConsultaFormPage({
+    super.key,
+    required this.mascotaId,
+    this.existingConsulta,
+  });
+
+  @override
+  ConsumerState<ConsultaFormPage> createState() => _ConsultaFormPageState();
+}
+
+class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
+  static const _lockedFieldsWhenFinalizada = {
+    'diagnostico',
+    'tratamiento',
+    'sintomas',
+    'fechaConsulta',
+    'veterinario',
+    'adjuntos',
+  };
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _motivoController;
+  late final TextEditingController _sintomasController;
+  late final TextEditingController _diagnosticoController;
+  late final TextEditingController _tratamientoController;
+  late final TextEditingController _observacionesController;
+  late final TextEditingController _veterinarioController;
+
+  late ConsultaEstado _estado;
+  late bool _isEditMode;
+  late DateTime _fechaConsulta;
+  DateTime? _proximaCita;
+  List<AttachmentFile> _adjuntos = [];
+
+  bool _isEditable(String fieldName) {
+    if (_estado != ConsultaEstado.finalizada) return true;
+    return !_lockedFieldsWhenFinalizada.contains(fieldName);
+  }
+
+  String _formatDate(DateTime date) {
+    try {
+      return DateFormat('dd MMM yyyy', 'es').format(date);
+    } catch (_) {
+      return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _isEditMode = widget.existingConsulta != null;
+    final c = widget.existingConsulta;
+
+    _motivoController = TextEditingController(text: c?.motivo ?? '');
+    _sintomasController = TextEditingController(text: c?.sintomas ?? '');
+    _diagnosticoController = TextEditingController(text: c?.diagnostico ?? '');
+    _tratamientoController = TextEditingController(text: c?.tratamiento ?? '');
+    _observacionesController =
+        TextEditingController(text: c?.observaciones ?? '');
+    _veterinarioController = TextEditingController(text: c?.veterinario ?? '');
+    _estado = c?.estado ?? ConsultaEstado.pendiente;
+    _fechaConsulta = c?.fechaConsulta ?? DateTime.now();
+    _proximaCita = c?.proximaCita;
+    _adjuntos = [];
+  }
+
+  @override
+  void dispose() {
+    _motivoController.dispose();
+    _sintomasController.dispose();
+    _diagnosticoController.dispose();
+    _tratamientoController.dispose();
+    _observacionesController.dispose();
+    _veterinarioController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    // Safety gate 1: per-file PDF size limit (2MB) — defense in depth,
+    // mirrors the check already done at pick-time inside VeteFilePicker.
+    for (final file in _adjuntos) {
+      if (file.type == AttachmentType.pdf && file.sizeBytes > 2 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'El PDF "${file.filename}" supera el límite de 2MB.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    // Safety gate 2: aggregate storage pre-flight check (40MB hard limit)
+    final storageCheck =
+        await ref.read(storageMonitorProvider).canAddFiles(_adjuntos);
+    if (!storageCheck.canProceed) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(storageCheck.message)),
+        );
+      }
+      return;
+    }
+
+    final existing = widget.existingConsulta;
+    final consulta = Consulta(
+      id: existing?.id ?? const Uuid().v4(),
+      mascotaId: widget.mascotaId,
+      fechaConsulta: _fechaConsulta,
+      motivo: _motivoController.text.trim(),
+      sintomas: _sintomasController.text.trim().isEmpty
+          ? null
+          : _sintomasController.text.trim(),
+      diagnostico: _diagnosticoController.text.trim().isEmpty
+          ? null
+          : _diagnosticoController.text.trim(),
+      tratamiento: _tratamientoController.text.trim().isEmpty
+          ? null
+          : _tratamientoController.text.trim(),
+      observaciones: _observacionesController.text.trim().isEmpty
+          ? null
+          : _observacionesController.text.trim(),
+      veterinario: _veterinarioController.text.trim(),
+      proximaCita: _proximaCita,
+      adjuntos: _adjuntos.map((a) => a.base64Data).toList(),
+      estado: _estado,
+      activa: true,
+      fechaAlta: existing?.fechaAlta ?? DateTime.now(),
+      fechaBaja: existing?.fechaBaja,
+    );
+
+    final repository = ref.read(consultasRepositoryProvider);
+    try {
+      if (_isEditMode) {
+        await repository.update(consulta);
+      } else {
+        await repository.create(consulta);
+      }
+      ref.invalidate(consultasByMascotaProvider(widget.mascotaId));
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
+    final storageCheckAsync = ref.watch(storageCheckProvider(_adjuntos));
+    final storageError =
+        storageCheckAsync.value?.level == StorageWarningLevel.error;
+
+    return Scaffold(
+      appBar: VeteAppBar(
+        title: _isEditMode ? 'Editar Consulta' : 'Nueva Consulta',
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(VeteSpacing.lg),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: const Key('field_motivo'),
+                controller: _motivoController,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final trimmed = (v ?? '').trim();
+                  if (trimmed.isEmpty) return 'El motivo es requerido';
+                  if (trimmed.length < 3) return 'Mínimo 3 caracteres';
+                  if (trimmed.length > 200) return 'Máximo 200 caracteres';
+                  return null;
+                },
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              Tooltip(
+                message: 'Campo bloqueado en consultas finalizadas',
+                child: InkWell(
+                  key: const Key('field_fecha_consulta'),
+                  onTap: _isEditable('fechaConsulta')
+                      ? () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _fechaConsulta,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            setState(() => _fechaConsulta = picked);
+                          }
+                        }
+                      : null,
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Fecha de Consulta',
+                      border: const OutlineInputBorder(),
+                      enabled: _isEditable('fechaConsulta'),
+                    ),
+                    child: Text(_formatDate(_fechaConsulta)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              Tooltip(
+                message: 'Campo bloqueado en consultas finalizadas',
+                child: TextFormField(
+                  key: const Key('field_veterinario'),
+                  controller: _veterinarioController,
+                  enabled: _isEditable('veterinario'),
+                  decoration: const InputDecoration(
+                    labelText: 'Veterinario *',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    final trimmed = (v ?? '').trim();
+                    if (trimmed.isEmpty) return 'El veterinario es requerido';
+                    if (trimmed.length < 2) return 'Mínimo 2 caracteres';
+                    if (trimmed.length > 100) return 'Máximo 100 caracteres';
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              Tooltip(
+                message: 'Campo bloqueado en consultas finalizadas',
+                child: TextFormField(
+                  key: const Key('field_sintomas'),
+                  controller: _sintomasController,
+                  enabled: _isEditable('sintomas'),
+                  decoration: const InputDecoration(
+                    labelText: 'Síntomas',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  validator: (v) =>
+                      (v ?? '').length > 500 ? 'Máximo 500 caracteres' : null,
+                ),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              Tooltip(
+                message: 'Campo bloqueado en consultas finalizadas',
+                child: TextFormField(
+                  key: const Key('field_diagnostico'),
+                  controller: _diagnosticoController,
+                  enabled: _isEditable('diagnostico'),
+                  decoration: const InputDecoration(
+                    labelText: 'Diagnóstico',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  validator: (v) =>
+                      (v ?? '').length > 500 ? 'Máximo 500 caracteres' : null,
+                ),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              Tooltip(
+                message: 'Campo bloqueado en consultas finalizadas',
+                child: TextFormField(
+                  key: const Key('field_tratamiento'),
+                  controller: _tratamientoController,
+                  enabled: _isEditable('tratamiento'),
+                  decoration: const InputDecoration(
+                    labelText: 'Tratamiento',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  validator: (v) =>
+                      (v ?? '').length > 1000 ? 'Máximo 1000 caracteres' : null,
+                ),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              TextFormField(
+                key: const Key('field_observaciones'),
+                controller: _observacionesController,
+                enabled: _isEditable('observaciones'),
+                decoration: const InputDecoration(
+                  labelText: 'Observaciones',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 3,
+                validator: (v) =>
+                    (v ?? '').length > 1000 ? 'Máximo 1000 caracteres' : null,
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              InkWell(
+                key: const Key('field_proxima_cita'),
+                onTap: _isEditable('proximaCita')
+                    ? () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _proximaCita ?? DateTime.now(),
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          setState(() => _proximaCita = picked);
+                        }
+                      }
+                    : null,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Próxima Cita (opcional)',
+                    border: const OutlineInputBorder(),
+                    enabled: _isEditable('proximaCita'),
+                    suffixIcon: _proximaCita != null && _isEditable('proximaCita')
+                        ? IconButton(
+                            key: const Key('btn_clear_proxima_cita'),
+                            icon: const Icon(Icons.clear),
+                            onPressed: () =>
+                                setState(() => _proximaCita = null),
+                          )
+                        : null,
+                  ),
+                  child: Text(
+                    _proximaCita != null
+                        ? _formatDate(_proximaCita!)
+                        : 'Sin definir',
+                  ),
+                ),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              storageCheckAsync.when(
+                data: (result) {
+                  if (result.level == StorageWarningLevel.error) {
+                    return Container(
+                      key: const Key('storage_error_banner'),
+                      padding: const EdgeInsets.all(VeteSpacing.md),
+                      margin: const EdgeInsets.only(bottom: VeteSpacing.md),
+                      decoration: BoxDecoration(
+                        color: colors.error,
+                        borderRadius: BorderRadius.circular(VeteRadii.sm),
+                      ),
+                      child: Text(result.message,
+                          style: TextStyle(color: colors.onPrimary)),
+                    );
+                  }
+                  if (result.level == StorageWarningLevel.info) {
+                    return Container(
+                      key: const Key('storage_warning_banner'),
+                      padding: const EdgeInsets.all(VeteSpacing.md),
+                      margin: const EdgeInsets.only(bottom: VeteSpacing.md),
+                      decoration: BoxDecoration(
+                        color: colors.warning,
+                        borderRadius: BorderRadius.circular(VeteRadii.sm),
+                      ),
+                      child: Text(result.message,
+                          style: TextStyle(color: colors.onPrimary)),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+                loading: () => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
+              ),
+              VeteFilePicker(
+                initialFiles: _adjuntos,
+                maxFiles: 5,
+                enabled: _isEditable('adjuntos') && !storageError,
+                onFilesChanged: (files) => setState(() => _adjuntos = files),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              DropdownButtonFormField<ConsultaEstado>(
+                key: const Key('field_estado'),
+                initialValue: _estado,
+                decoration: const InputDecoration(
+                  labelText: 'Estado',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: ConsultaEstado.pendiente,
+                    child: Text('Pendiente'),
+                  ),
+                  DropdownMenuItem(
+                    value: ConsultaEstado.enCurso,
+                    child: Text('En Curso'),
+                  ),
+                  DropdownMenuItem(
+                    value: ConsultaEstado.finalizada,
+                    child: Text('Finalizada'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _estado = v);
+                },
+              ),
+              const SizedBox(height: VeteSpacing.xl),
+              ElevatedButton(
+                key: const Key('btn_guardar'),
+                onPressed: _guardar,
+                child: const Text('Guardar'),
+              ),
+              const SizedBox(height: VeteSpacing.md),
+              OutlinedButton(
+                key: const Key('btn_cancelar'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cancelar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

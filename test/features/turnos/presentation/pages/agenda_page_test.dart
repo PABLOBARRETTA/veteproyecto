@@ -1,0 +1,375 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:veteproyecto/core/ui/app_theme.dart';
+import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_estado.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
+import 'package:veteproyecto/features/turnos/domain/repositories/i_lista_espera_repository.dart';
+import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
+import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
+
+/// Fake en memoria de [ITurnosRepository] (mismo patrón que
+/// `test/features/turnos/presentation/pages/turno_form_page_test.dart`).
+class _FakeTurnosRepository implements ITurnosRepository {
+  final Map<String, Turno> store = {};
+
+  @override
+  Future<void> create(Turno turno) async => store[turno.id] = turno;
+
+  @override
+  Future<Turno?> getById(String id) async => store[id];
+
+  @override
+  Future<List<Turno>> getTurnosByRangoFecha(DateTime inicio, DateTime fin) async {
+    return store.values
+        .where((t) => t.fechaHoraInicio.isBefore(fin) && inicio.isBefore(t.fechaHoraFin))
+        .toList();
+  }
+
+  @override
+  Future<List<Turno>> getTurnosByVeterinario(String veterinarioId) async {
+    return store.values.where((t) => t.veterinarioId == veterinarioId).toList();
+  }
+
+  @override
+  Future<List<Turno>> getTurnosByMascotaId(String mascotaId) async {
+    return store.values.where((t) => t.mascotaId == mascotaId).toList();
+  }
+
+  @override
+  Future<void> update(Turno turno) async => store[turno.id] = turno;
+}
+
+class _FakeVeterinariosRepository implements IVeterinariosRepository {
+  final List<Veterinario> veterinarios;
+  _FakeVeterinariosRepository(this.veterinarios);
+
+  @override
+  Future<List<Veterinario>> getAll({bool soloActivos = true}) async => veterinarios;
+
+  @override
+  Future<Veterinario?> getById(String id) async =>
+      veterinarios.where((v) => v.id == id).firstOrNull;
+
+  @override
+  Future<void> create(Veterinario veterinario) async {}
+  @override
+  Future<void> deactivate(String id) async {}
+  @override
+  Future<void> update(Veterinario veterinario) async {}
+}
+
+/// Fake en memoria de [IListaEsperaRepository] para el flujo Ausente→propuesta
+/// (REQ-006 Esc.6.2): devuelve los candidatos sembrados y registra si alguna
+/// entry fue promovida (no debe ocurrir al solo marcar Ausente).
+class _FakeListaEsperaRepository implements IListaEsperaRepository {
+  final List<ListaEsperaEntry> candidatos;
+  final List<String> promovidas = [];
+
+  _FakeListaEsperaRepository([this.candidatos = const []]);
+
+  @override
+  Future<List<ListaEsperaEntry>> getCandidatos({String? veterinarioId}) async {
+    return candidatos.where((c) {
+      if (veterinarioId == null) return true;
+      return c.veterinarioId == veterinarioId || c.veterinarioId == null;
+    }).toList();
+  }
+
+  @override
+  Future<ListaEsperaEntry?> getById(String id) async =>
+      candidatos.where((c) => c.id == id).firstOrNull;
+
+  @override
+  Future<void> create(ListaEsperaEntry entry) async {}
+
+  @override
+  Future<void> marcarPromovida(String id) async => promovidas.add(id);
+
+  @override
+  Future<void> cancelar(String id) async {}
+}
+
+Veterinario _vet(String id, String nombre) => Veterinario(
+      id: id,
+      nombre: nombre,
+      activo: true,
+      fechaAlta: DateTime(2026, 1, 1),
+    );
+
+Turno _turno({
+  required String id,
+  required String veterinarioId,
+  required DateTime inicio,
+  String motivo = 'Control general',
+  TurnoEstado estado = TurnoEstado.pendiente,
+}) =>
+    Turno(
+      id: id,
+      mascotaId: 'm-$id',
+      veterinarioId: veterinarioId,
+      fechaHoraInicio: inicio,
+      fechaHoraFin: inicio.add(const Duration(hours: 1)),
+      estado: estado,
+      motivo: motivo,
+      fechaAlta: DateTime(2026, 1, 1),
+    );
+
+/// Viewport ampliado (mismo patrón que `consulta_form_page_test.dart`): las
+/// 24 franjas horarias de la vista diaria no entran en el tamaño default de
+/// test (800x600) — agrandar la ventana evita depender de scroll manual.
+void _ampliarViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Widget _buildHarness({
+  required ITurnosRepository turnosRepository,
+  required IVeterinariosRepository veterinariosRepository,
+  IListaEsperaRepository? listaEsperaRepository,
+}) {
+  return ProviderScope(
+    overrides: [
+      turnosRepositoryProvider.overrideWithValue(turnosRepository),
+      veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      listaEsperaRepositoryProvider
+          .overrideWithValue(listaEsperaRepository ?? _FakeListaEsperaRepository()),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: const AgendaPage(),
+    ),
+  );
+}
+
+void main() {
+  // Fecha fija de referencia (martes) para que el cálculo de rango
+  // semanal/mensual sea determinístico sin depender del reloj real.
+  final hoy = DateTime(2026, 10, 6, 10, 0);
+  final manana = hoy.add(const Duration(days: 1));
+
+  group('AgendaPage — vista diaria (default)', () {
+    testWidgets('renderiza turnos agrupados por hora', (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      // selectedDateProvider inicia en DateTime.now(), no en `hoy` fijo —
+      // se navega explícitamente para alinear la vista con el turno sembrado.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('lista_vista_diaria')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('franja_hora_10')),
+          matching: find.text('Control general'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('AgendaPage — cambio de vista', () {
+    testWidgets('vista semanal re-agrupa por día (mismo turno visible)', (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Semanal'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('vista_semanal')), findsOneWidget);
+      expect(find.text('Control general'), findsOneWidget);
+    });
+
+    testWidgets('vista mensual renderiza el grid', (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mensual'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('grid_vista_mensual')), findsOneWidget);
+      expect(find.byKey(Key('celda_dia_${hoy.day}')), findsOneWidget);
+    });
+  });
+
+  group('AgendaPage — navegación de fecha', () {
+    testWidgets('botón siguiente mueve selectedDateProvider y dispara nueva consulta',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+      repo.store['t2'] = _turno(id: 't2', veterinarioId: 'v1', inicio: manana, motivo: 'Vacuna');
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Control general'), findsOneWidget);
+      expect(find.text('Vacuna'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('btn_periodo_siguiente')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Control general'), findsNothing);
+      expect(find.text('Vacuna'), findsOneWidget);
+    });
+  });
+
+  group('AgendaPage — filtro por veterinario', () {
+    testWidgets('filtrar por un veterinario oculta turnos de otros', (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy, motivo: 'Turno Ana');
+      repo.store['t2'] = _turno(
+        id: 't2',
+        veterinarioId: 'v2',
+        inicio: hoy.add(const Duration(hours: 2)),
+        motivo: 'Turno Luis',
+      );
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana'), _vet('v2', 'Dr. Luis')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Turno Ana'), findsOneWidget);
+      expect(find.text('Turno Luis'), findsOneWidget);
+
+      // Set directo del provider de filtro (mismo patrón que selectedDateProvider
+      // arriba): evita depender de la interacción nativa del overlay del
+      // DropdownButtonFormField, que no es el foco de este test — el foco es
+      // el filtrado client-side que consume ese valor de provider.
+      container.read(selectedVeterinarioIdProvider.notifier).state = 'v1';
+      await tester.pumpAndSettle();
+
+      expect(find.text('Turno Ana'), findsOneWidget);
+      expect(find.text('Turno Luis'), findsNothing);
+    });
+  });
+
+  group('AgendaPage — marcar Ausente genera propuesta (REQ-006 Esc.6.2)', () {
+    testWidgets(
+        'Confirmado → Ausente persiste, muestra la propuesta y NO promueve automáticamente',
+        (tester) async {
+      _ampliarViewport(tester);
+      final turnosRepo = _FakeTurnosRepository();
+      turnosRepo.store['t2'] = _turno(
+        id: 't2',
+        veterinarioId: 'v1',
+        inicio: hoy,
+        estado: TurnoEstado.confirmado,
+        motivo: 'Control de seguimiento',
+      );
+      final candidata = ListaEsperaEntry(
+        id: 'e-ausente',
+        mascotaId: 'm-ausente',
+        veterinarioId: 'v1',
+        motivo: 'Vacuna pendiente',
+        fechaSolicitud: DateTime(2026, 10, 5, 9, 0),
+        estado: ListaEsperaEstado.esperando,
+      );
+      final listaRepo = _FakeListaEsperaRepository([candidata]);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: turnosRepo,
+        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        listaEsperaRepository: listaRepo,
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_marcar_ausente_t2')));
+      await tester.pumpAndSettle();
+
+      // El turno quedó Ausente (estado terminal) y no se creó ningún turno nuevo.
+      expect(turnosRepo.store['t2']!.estado, TurnoEstado.ausente);
+      expect(turnosRepo.store.length, 1);
+      // La propuesta aparece con la candidata del veterinario liberado.
+      expect(find.byKey(const Key('lista_espera_panel')), findsOneWidget);
+      expect(find.byKey(const Key('lista_espera_tile_e-ausente')), findsOneWidget);
+      expect(find.text('Vacuna pendiente'), findsOneWidget);
+      // Nada se promovió automáticamente (ADR-2).
+      expect(listaRepo.promovidas, isEmpty);
+      // Al ser estado terminal, el botón de marcar ausente ya no está disponible.
+      expect(find.byKey(const Key('btn_marcar_ausente_t2')), findsNothing);
+    });
+
+    testWidgets('un turno Pendiente no ofrece la acción "Marcar ausente"',
+        (tester) async {
+      _ampliarViewport(tester);
+      final turnosRepo = _FakeTurnosRepository();
+      turnosRepo.store['t1'] = _turno(
+        id: 't1',
+        veterinarioId: 'v1',
+        inicio: hoy,
+        estado: TurnoEstado.pendiente,
+      );
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: turnosRepo,
+        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('btn_marcar_ausente_t1')), findsNothing);
+      expect(find.byKey(const Key('btn_cancelar_turno_t1')), findsOneWidget);
+    });
+  });
+}

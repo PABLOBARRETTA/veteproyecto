@@ -1,0 +1,94 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/presentation/widgets/timeline_entry_card.dart';
+
+import '../../../../helpers/widget_test_helpers.dart';
+
+Consulta _makeConsulta({
+  String id = 'test-1',
+  String mascotaId = 'mascota-1',
+  ConsultaEstado estado = ConsultaEstado.pendiente,
+  String motivo = 'Vacuna anual',
+  String veterinario = 'Dr. Smith',
+}) {
+  return Consulta(
+    id: id,
+    mascotaId: mascotaId,
+    fechaConsulta: DateTime(2026, 8, 6),
+    motivo: motivo,
+    veterinario: veterinario,
+    adjuntos: const [],
+    estado: estado,
+    activa: true,
+    fechaAlta: DateTime(2026, 8, 6),
+  );
+}
+
+void main() {
+  group('TimelineEntryCard', () {
+    testWidgets(
+      'should render consulta with estado Pendiente and warning chip',
+      (tester) async {
+        final consulta = _makeConsulta(estado: ConsultaEstado.pendiente);
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(consulta: consulta, onTap: () {}),
+          ),
+        );
+
+        expect(find.text(consulta.motivo), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is VeteChip && w.type == ChipType.warning,
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should render consulta with estado En Curso and info chip',
+      (tester) async {
+        final consulta = _makeConsulta(estado: ConsultaEstado.enCurso);
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(consulta: consulta, onTap: () {}),
+          ),
+        );
+
+        expect(find.text(consulta.motivo), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is VeteChip && w.type == ChipType.info,
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should render consulta with estado Finalizada and success chip',
+      (tester) async {
+        final consulta = _makeConsulta(estado: ConsultaEstado.finalizada);
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(consulta: consulta, onTap: () {}),
+          ),
+        );
+
+        expect(find.text(consulta.motivo), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is VeteChip && w.type == ChipType.success,
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+}

@@ -1,0 +1,129 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+
+class ConsultaFormState {
+  final String? id;
+  final String mascotaId;
+  final String motivo;
+  final String? sintomas;
+  final String? diagnostico;
+  final String? tratamiento;
+  final String? observaciones;
+  final String veterinario;
+  final DateTime fechaConsulta;
+  final DateTime? proximaCita;
+  final List<AttachmentFile> adjuntos;
+  final ConsultaEstado estado;
+  final Map<String, String> errors;
+  final bool isLoading;
+
+  const ConsultaFormState({
+    this.id,
+    required this.mascotaId,
+    this.motivo = '',
+    this.sintomas,
+    this.diagnostico,
+    this.tratamiento,
+    this.observaciones,
+    this.veterinario = '',
+    required this.fechaConsulta,
+    this.proximaCita,
+    this.adjuntos = const [],
+    this.estado = ConsultaEstado.pendiente,
+    this.errors = const {},
+    this.isLoading = false,
+  });
+
+  ConsultaFormState copyWith({
+    String? id,
+    String? mascotaId,
+    String? motivo,
+    String? sintomas,
+    String? diagnostico,
+    String? tratamiento,
+    String? observaciones,
+    String? veterinario,
+    DateTime? fechaConsulta,
+    DateTime? proximaCita,
+    List<AttachmentFile>? adjuntos,
+    ConsultaEstado? estado,
+    Map<String, String>? errors,
+    bool? isLoading,
+  }) {
+    return ConsultaFormState(
+      id: id ?? this.id,
+      mascotaId: mascotaId ?? this.mascotaId,
+      motivo: motivo ?? this.motivo,
+      sintomas: sintomas ?? this.sintomas,
+      diagnostico: diagnostico ?? this.diagnostico,
+      tratamiento: tratamiento ?? this.tratamiento,
+      observaciones: observaciones ?? this.observaciones,
+      veterinario: veterinario ?? this.veterinario,
+      fechaConsulta: fechaConsulta ?? this.fechaConsulta,
+      proximaCita: proximaCita ?? this.proximaCita,
+      adjuntos: adjuntos ?? this.adjuntos,
+      estado: estado ?? this.estado,
+      errors: errors ?? this.errors,
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
+}
+
+class ConsultaFormNotifier extends StateNotifier<ConsultaFormState> {
+  ConsultaFormNotifier({required String mascotaId})
+      : super(ConsultaFormState(
+          mascotaId: mascotaId,
+          fechaConsulta: DateTime.now(),
+        ));
+
+  void addAdjunto(AttachmentFile adjunto) {
+    state = state.copyWith(adjuntos: [...state.adjuntos, adjunto]);
+  }
+
+  void removeAdjunto(int index) {
+    final list = [...state.adjuntos];
+    list.removeAt(index);
+    state = state.copyWith(adjuntos: list);
+  }
+
+  void updateMotivo(String motivo) {
+    state = state.copyWith(motivo: motivo);
+  }
+
+  void updateVeterinario(String veterinario) {
+    state = state.copyWith(veterinario: veterinario);
+  }
+
+  void updateSintomas(String? sintomas) {
+    state = state.copyWith(sintomas: sintomas);
+  }
+
+  void updateDiagnostico(String? diagnostico) {
+    state = state.copyWith(diagnostico: diagnostico);
+  }
+
+  void updateTratamiento(String? tratamiento) {
+    state = state.copyWith(tratamiento: tratamiento);
+  }
+
+  void updateObservaciones(String? observaciones) {
+    state = state.copyWith(observaciones: observaciones);
+  }
+
+  void updateEstado(ConsultaEstado estado) {
+    state = state.copyWith(estado: estado);
+  }
+
+  void updateFechaConsulta(DateTime fecha) {
+    state = state.copyWith(fechaConsulta: fecha);
+  }
+
+  void updateProximaCita(DateTime? fecha) {
+    state = state.copyWith(proximaCita: fecha);
+  }
+
+  void updateAdjuntos(List<AttachmentFile> adjuntos) {
+    state = state.copyWith(adjuntos: adjuntos);
+  }
+}

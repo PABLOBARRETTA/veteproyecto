@@ -1,0 +1,26 @@
+﻿lib\features\turnos\domain\entities\turno_estado.dart:2: enum TurnoEstado { pendiente, confirmado, cancelado, atendido, ausente }
+lib\features\turnos\domain\entities\turno_estado.dart:7: /// Cancelado, Atendido y Ausente son estados terminales: sin salidas válidas.
+lib\features\turnos\domain\entities\turno_estado.dart:15: nuevo == TurnoEstado.ausente;
+lib\features\turnos\domain\entities\turno_estado.dart:18: case TurnoEstado.ausente:
+lib\features\turnos\domain\entities\turno_estado.dart:34: case TurnoEstado.ausente:
+lib\features\turnos\domain\entities\turno_estado.dart:35: return 'Ausente';
+lib\features\turnos\domain\entities\turno_estado.dart:53: case 'ausente':
+lib\features\turnos\domain\entities\turno_estado.dart:54: return TurnoEstado.ausente;
+lib\features\turnos\domain\usecases\cancel_turno_usecase.dart:23: /// terminal (`cancelado`/`atendido`/`ausente`).
+lib\features\turnos\domain\usecases\reschedule_turno_usecase.dart:20: /// terminal (`cancelado`/`atendido`/`ausente`).
+lib\features\turnos\domain\usecases\reschedule_turno_usecase.dart:34: turno.estado == TurnoEstado.ausente) {
+test\features\turnos\domain\entities\turno_estado_test.dart:7: // Desde \ Hacia | Pendiente | Confirmado | Cancelado | Atendido | Ausente
+test\features\turnos\domain\entities\turno_estado_test.dart:12: // Ausente        |   NO      |    NO      |    NO     |   NO     |   -
+test\features\turnos\domain\entities\turno_estado_test.dart:19: TurnoEstado.ausente: false,
+test\features\turnos\domain\entities\turno_estado_test.dart:26: TurnoEstado.ausente: true,
+test\features\turnos\domain\entities\turno_estado_test.dart:33: TurnoEstado.ausente: false,
+test\features\turnos\domain\entities\turno_estado_test.dart:40: TurnoEstado.ausente: false,
+test\features\turnos\domain\entities\turno_estado_test.dart:42: TurnoEstado.ausente: {
+test\features\turnos\domain\entities\turno_estado_test.dart:47: TurnoEstado.ausente: false,
+test\features\turnos\domain\entities\turno_estado_test.dart:64: test('estados terminales (Cancelado/Atendido/Ausente) no permiten ninguna transición saliente', () {
+test\features\turnos\domain\entities\turno_estado_test.dart:68: TurnoEstado.ausente,
+test\features\turnos\domain\usecases\cancel_turno_usecase_test.dart:201: test('lanza InvalidTurnoTransitionException si el turno está Ausente y conserva su estado', () async {
+test\features\turnos\domain\usecases\cancel_turno_usecase_test.dart:206: estado: TurnoEstado.ausente,
+test\features\turnos\domain\usecases\cancel_turno_usecase_test.dart:215: expect(persisted!.estado, TurnoEstado.ausente);
+test\features\turnos\domain\usecases\reschedule_turno_usecase_test.dart:222: test('lanza InvalidTurnoTransitionException si el turno está Ausente', () async {
+test\features\turnos\domain\usecases\reschedule_turno_usecase_test.dart:227: estado: TurnoEstado.ausente,

@@ -1,0 +1,425 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:hive/hive.dart';
+import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
+import 'package:veteproyecto/core/services/storage_monitor.dart';
+import 'package:veteproyecto/core/ui/app_theme.dart';
+import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
+import 'package:veteproyecto/features/mascotas/data/models/mascotas_table.dart';
+
+Widget _buildPage({String mascotaId = 'mascota-1', Consulta? existing}) {
+  return ProviderScope(
+    child: MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: ConsultaFormPage(mascotaId: mascotaId, existingConsulta: existing),
+    ),
+  );
+}
+
+class _FakeStorageMonitor extends StorageMonitor {
+  final StorageCheckResult fixedResult;
+  _FakeStorageMonitor(this.fixedResult)
+      : super(mascotasDao: Object(), consultasDao: Object());
+
+  @override
+  Future<StorageCheckResult> canAddFiles(List<AttachmentFile> newFiles) async =>
+      fixedResult;
+}
+
+Widget _buildPageWithStorage(
+  StorageCheckResult result, {
+  String mascotaId = 'mascota-1',
+  Consulta? existing,
+}) {
+  return ProviderScope(
+    overrides: [
+      storageMonitorProvider.overrideWithValue(_FakeStorageMonitor(result)),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: ConsultaFormPage(mascotaId: mascotaId, existingConsulta: existing),
+    ),
+  );
+}
+
+/// Scrolls the button into view, then taps it.
+///
+/// The tap + settle is wrapped in [WidgetTester.runAsync] because
+/// `_guardar()` performs real (unmocked) Hive I/O via the real
+/// `consultasRepositoryProvider`/`storageMonitorProvider`; without
+/// `runAsync`, that real I/O never resolves inside the fake-async test
+/// zone and dangling operations keep the process alive after the suite
+/// finishes (root cause of the tearDownAll hang on Windows).
+Future<void> _tapGuardar(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpAndSettle();
+
+  final btn = find.byKey(const Key('btn_guardar'));
+  await tester.ensureVisible(btn);
+  await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    await tester.tap(btn);
+    await tester.pumpAndSettle();
+  });
+}
+
+void main() {
+  late Directory tempDir;
+
+  setUpAll(() async {
+    // Deshabilitar descarga de fuentes en tests (evita hangs por red).
+    GoogleFonts.config.allowRuntimeFetching = false;
+    tempDir = await Directory.systemTemp.createTemp('hive_consulta_form_test_');
+    Hive.init(tempDir.path);
+    final mascotasBox = await Hive.openBox('mascotas');
+    await Hive.openBox<Map>('consultas');
+
+    final mascota = MascotaCollection(
+      id: 'mascota-1',
+      nombre: 'Firulais',
+      propietarioId: 'prop-1',
+      sexo: Sexo.macho,
+      especie: Especie.perro,
+    );
+    await mascotasBox.put('mascota-1', mascota.toMap());
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+    await Future.delayed(const Duration(milliseconds: 100));
+    try {
+      await tempDir.delete(recursive: true);
+    } catch (e) {
+      // Windows a veces no libera el handle a tiempo; no debe fallar el test por esto
+      debugPrint('Warning: no se pudo borrar tempDir (no crítico): $e');
+    }
+  });
+
+  group('ConsultaFormPage', () {
+    // ─── Tests 1-2: Title modes ───────────────────────────────────────────
+
+    testWidgets('should show title Nueva Consulta in create mode',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      expect(find.text('Nueva Consulta'), findsOneWidget);
+    });
+
+    testWidgets('should show title Editar Consulta in edit mode',
+        (tester) async {
+      final existing = Consulta(
+        id: 'consulta-1',
+        mascotaId: 'mascota-1',
+        fechaConsulta: DateTime(2026, 8, 6),
+        motivo: 'Control',
+        veterinario: 'Dr. López',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+      );
+      await tester.pumpWidget(_buildPage(existing: existing));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar Consulta'), findsOneWidget);
+    });
+
+    // ─── Tests 3-5: Motivo validation ────────────────────────────────────
+
+    testWidgets('should show validation error when motivo is empty',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      await _tapGuardar(tester);
+      expect(find.text('El motivo es requerido'), findsOneWidget);
+    });
+
+    testWidgets(
+        'should show validation error when motivo has less than 3 chars',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('field_motivo')), 'AB');
+      await _tapGuardar(tester);
+      expect(find.text('Mínimo 3 caracteres'), findsOneWidget);
+    });
+
+    testWidgets('should show validation error when motivo is only whitespace',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('field_motivo')), '   ');
+      await _tapGuardar(tester);
+      expect(find.text('El motivo es requerido'), findsOneWidget);
+    });
+
+    // ─── Tests 6-7: Veterinario validation ──────────────────────────────
+
+    testWidgets('should show validation error when veterinario is empty',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Control anual');
+      await _tapGuardar(tester);
+      expect(find.text('El veterinario es requerido'), findsOneWidget);
+    });
+
+    testWidgets(
+        'should show validation error when veterinario has less than 2 chars',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Control anual');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'A');
+      await _tapGuardar(tester);
+      expect(find.text('Mínimo 2 caracteres'), findsOneWidget);
+    });
+
+    // ─── Test 8: Field presence ──────────────────────────────────────────
+
+    testWidgets('should render all required form fields', (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('field_motivo')), findsOneWidget);
+      expect(find.byKey(const Key('field_veterinario')), findsOneWidget);
+      expect(find.byKey(const Key('field_estado')), findsOneWidget);
+      expect(find.byKey(const Key('btn_guardar')), findsOneWidget);
+    });
+
+    // ─── Test 9: Valid form ──────────────────────────────────────────────
+
+    testWidgets('should not show errors when form is valid', (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Control anual');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _tapGuardar(tester);
+      expect(find.text('El motivo es requerido'), findsNothing);
+      expect(find.text('Mínimo 3 caracteres'), findsNothing);
+      expect(find.text('El veterinario es requerido'), findsNothing);
+      expect(find.text('Mínimo 2 caracteres'), findsNothing);
+    });
+  });
+
+  group('ConsultaFormPage soft-lock', () {
+    Consulta finalizada() => Consulta(
+          id: 'consulta-1',
+          mascotaId: 'mascota-1',
+          fechaConsulta: DateTime(2026, 8, 6),
+          motivo: 'Control',
+          veterinario: 'Dr. López',
+          diagnostico: 'Sano',
+          tratamiento: 'Ninguno',
+          sintomas: 'Ninguno',
+          adjuntos: const [],
+          estado: ConsultaEstado.finalizada,
+          activa: true,
+          fechaAlta: DateTime(2026, 8, 6),
+        );
+
+    testWidgets('should disable diagnostic fields when estado=finalizada',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(existing: finalizada()));
+      await tester.pumpAndSettle();
+
+      final diagnosticoField = tester
+          .widget<TextFormField>(find.byKey(const Key('field_diagnostico')));
+      final tratamientoField = tester
+          .widget<TextFormField>(find.byKey(const Key('field_tratamiento')));
+      final sintomasField = tester
+          .widget<TextFormField>(find.byKey(const Key('field_sintomas')));
+      final veterinarioField = tester
+          .widget<TextFormField>(find.byKey(const Key('field_veterinario')));
+
+      expect(diagnosticoField.enabled, isFalse);
+      expect(tratamientoField.enabled, isFalse);
+      expect(sintomasField.enabled, isFalse);
+      expect(veterinarioField.enabled, isFalse);
+    });
+
+    testWidgets('should enable observaciones field when estado=finalizada',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(existing: finalizada()));
+      await tester.pumpAndSettle();
+
+      final observacionesField = tester.widget<TextFormField>(
+          find.byKey(const Key('field_observaciones')));
+      expect(observacionesField.enabled, isTrue);
+
+      final motivoField =
+          tester.widget<TextFormField>(find.byKey(const Key('field_motivo')));
+      expect(motivoField.enabled, isTrue);
+    });
+
+    testWidgets('should show tooltip explaining soft-lock on disabled fields',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(existing: finalizada()));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Campo bloqueado en consultas finalizadas'),
+          findsWidgets);
+    });
+
+    testWidgets('should disable VeteFilePicker when estado=finalizada',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(existing: finalizada()));
+      await tester.pumpAndSettle();
+
+      final filePicker =
+          tester.widget<VeteFilePicker>(find.byType(VeteFilePicker));
+      expect(filePicker.enabled, isFalse);
+    });
+
+    testWidgets('should show fechaConsulta field disabled when estado=finalizada',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(existing: finalizada()));
+      await tester.pumpAndSettle();
+
+      final field = tester
+          .widget<InkWell>(find.byKey(const Key('field_fecha_consulta')));
+      expect(field.onTap, isNull);
+    });
+
+    testWidgets('should show proximaCita field enabled when estado=finalizada',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(existing: finalizada()));
+      await tester.pumpAndSettle();
+
+      final field = tester
+          .widget<InkWell>(find.byKey(const Key('field_proxima_cita')));
+      expect(field.onTap, isNotNull);
+    });
+  });
+
+  group('ConsultaFormPage date pickers', () {
+    testWidgets('should update fechaConsulta when date picker selection changes',
+        (tester) async {
+      final existing = Consulta(
+        id: 'consulta-1',
+        mascotaId: 'mascota-1',
+        fechaConsulta: DateTime(2026, 8, 6),
+        motivo: 'Control',
+        veterinario: 'Dr. López',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+      );
+      await tester.pumpWidget(_buildPage(existing: existing));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('field_fecha_consulta')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('15'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('15/08/2026'), findsOneWidget);
+    });
+
+    testWidgets('should allow clearing proximaCita via clear button',
+        (tester) async {
+      final existing = Consulta(
+        id: 'consulta-1',
+        mascotaId: 'mascota-1',
+        fechaConsulta: DateTime(2026, 8, 6),
+        motivo: 'Control',
+        veterinario: 'Dr. López',
+        proximaCita: DateTime(2026, 10, 1),
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+      );
+
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_buildPage(existing: existing));
+      await tester.pumpAndSettle();
+
+      expect(find.text('01/10/2026'), findsOneWidget);
+
+      final btn = find.byKey(const Key('btn_clear_proxima_cita'));
+      await tester.ensureVisible(btn);
+      await tester.pumpAndSettle();
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sin definir'), findsOneWidget);
+    });
+  });
+
+  group('ConsultaFormPage storage warning', () {
+    testWidgets('should show warning banner when storage between 35-40MB',
+        (tester) async {
+      final result = StorageCheckResult(
+        level: StorageWarningLevel.info,
+        currentSizeBytes: 36 * 1024 * 1024,
+        projectedSizeBytes: 36 * 1024 * 1024,
+        availableBytes: 4 * 1024 * 1024,
+        message: 'Almacenamiento: 36.0 MB / 40 MB usado.',
+      );
+      await tester.pumpWidget(_buildPageWithStorage(result));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('storage_warning_banner')), findsOneWidget);
+    });
+
+    testWidgets(
+        'should block VeteFilePicker button when storage exceeds 40MB',
+        (tester) async {
+      final result = StorageCheckResult(
+        level: StorageWarningLevel.error,
+        currentSizeBytes: 41 * 1024 * 1024,
+        projectedSizeBytes: 41 * 1024 * 1024,
+        availableBytes: 0,
+        message: 'Almacenamiento lleno (41.0 MB / 40 MB).',
+      );
+      await tester.pumpWidget(_buildPageWithStorage(result));
+      await tester.pumpAndSettle();
+
+      final filePicker =
+          tester.widget<VeteFilePicker>(find.byType(VeteFilePicker));
+      expect(filePicker.enabled, isFalse);
+    });
+
+    testWidgets(
+        'should show error banner with clear message when storage exceeds 40MB',
+        (tester) async {
+      final result = StorageCheckResult(
+        level: StorageWarningLevel.error,
+        currentSizeBytes: 41 * 1024 * 1024,
+        projectedSizeBytes: 41 * 1024 * 1024,
+        availableBytes: 0,
+        message: 'Almacenamiento lleno (41.0 MB / 40 MB).',
+      );
+      await tester.pumpWidget(_buildPageWithStorage(result));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('storage_error_banner')), findsOneWidget);
+      expect(
+          find.text('Almacenamiento lleno (41.0 MB / 40 MB).'), findsOneWidget);
+    });
+  });
+}

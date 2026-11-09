@@ -1,0 +1,9 @@
+00:00 +0: loading C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/pdf_validation_service_test.dart
+00:00 +0: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/pdf_validation_service_test.dart: PdfValidationService should accept PDF <= 2MB
+00:00 +1: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/pdf_validation_service_test.dart: PdfValidationService should reject PDF > 2MB
+00:00 +2: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/pdf_validation_service_test.dart: PdfValidationService should throw with correct error message
+00:03 +3: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/storage_monitor_test.dart: StorageMonitor should calculate total storage from mascotas and consultas correctly
+00:03 +4: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/storage_monitor_test.dart: StorageMonitor should return approved when storage < 35MB
+00:03 +5: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/storage_monitor_test.dart: StorageMonitor should return warning when storage 35-40MB
+00:04 +6: C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/core/services/storage_monitor_test.dart: StorageMonitor should return error when storage >= 40MB
+00:04 +7: All tests passed!

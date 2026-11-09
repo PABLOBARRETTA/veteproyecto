@@ -1,0 +1,1 @@
+// Migrado a Isar. Ver lib/core/database/isar_database.dart

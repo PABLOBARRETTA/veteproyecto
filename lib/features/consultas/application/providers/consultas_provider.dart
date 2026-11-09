@@ -1,0 +1,63 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
+import 'package:veteproyecto/core/services/storage_monitor.dart';
+import 'package:veteproyecto/features/consultas/application/state/consulta_form_notifier.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_repository.dart';
+import 'package:veteproyecto/features/consultas/infrastructure/persistence/consultas_dao.dart';
+import 'package:veteproyecto/features/consultas/infrastructure/repositories/consultas_repository_impl.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+
+/// Provider for ConsultasDao instance
+final consultasDaoProvider = Provider<ConsultasDao>((ref) {
+  final box = Hive.box<Map>('consultas');
+  return ConsultasDao(box);
+});
+
+/// Provider for StorageMonitor instance
+final storageMonitorProvider = Provider<StorageMonitor>((ref) {
+  final mascotasDao = ref.watch(mascotasDaoProvider);
+  final consultasDao = ref.watch(consultasDaoProvider);
+  return StorageMonitor(
+    mascotasDao: mascotasDao,
+    consultasDao: consultasDao,
+  );
+});
+
+/// Provider for ConsultasRepository with all dependencies injected
+final consultasRepositoryProvider = Provider<IConsultasRepository>((ref) {
+  final dao = ref.watch(consultasDaoProvider);
+  final mascotasDao = ref.watch(mascotasDaoProvider);
+  final storageMonitor = ref.watch(storageMonitorProvider);
+
+  return ConsultasRepositoryImpl(dao, mascotasDao, storageMonitor);
+});
+
+final consultasByMascotaProvider =
+    FutureProvider.autoDispose.family<List<Consulta>, String>(
+  (ref, mascotaId) async {
+    final repository = ref.watch(consultasRepositoryProvider);
+    return repository.getByMascotaId(mascotaId);
+  },
+);
+
+final consultaDetailProvider =
+    FutureProvider.autoDispose.family<Consulta?, String>(
+  (ref, consultaId) async {
+    final repository = ref.watch(consultasRepositoryProvider);
+    return repository.getById(consultaId);
+  },
+);
+
+final consultaFormProvider = StateNotifierProvider.autoDispose
+    .family<ConsultaFormNotifier, ConsultaFormState, String>(
+  (ref, mascotaId) => ConsultaFormNotifier(mascotaId: mascotaId),
+);
+
+/// Provider that checks storage availability for a set of pending attachments
+final storageCheckProvider = FutureProvider.autoDispose
+    .family<StorageCheckResult, List<AttachmentFile>>((ref, adjuntos) async {
+  final monitor = ref.watch(storageMonitorProvider);
+  return monitor.canAddFiles(adjuntos);
+});

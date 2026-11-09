@@ -1,0 +1,7 @@
+00:00 +0: loading C:/Users/PABLO/Documents/nuevoProyectoFlutter/proyectoCurso/proyectovete/veteproyecto/test/features/turnos/presentation/pages/agenda_page_test.dart
+00:00 +0: AgendaPage — vista diaria (default) renderiza turnos agrupados por hora
+00:02 +1: AgendaPage — cambio de vista vista semanal re-agrupa por día (mismo turno visible)
+00:03 +2: AgendaPage — cambio de vista vista mensual renderiza el grid
+00:04 +3: AgendaPage — navegación de fecha botón siguiente mueve selectedDateProvider y dispara nueva consulta
+00:05 +4: AgendaPage — filtro por veterinario filtrar por un veterinario oculta turnos de otros
+00:05 +5: All tests passed!

@@ -1,0 +1,24 @@
+# Build configuration for code generation
+# Build configuration for code generation
+targets:
+  $default:
+    builders:
+      # Drift code generation configuration
+      drift_dev:
+        generate_for:
+          include:
+            - lib/features/**/data/**  # Busca en cualquier feature/data
+            - lib/core/database/**     # Busca en la base de datos central
+          exclude:
+            - lib/main.dart
+            - test/**
+        options:
+          data_class_to_companions: true
+          
+          use_data_class_name_for_companions: true
+          generate_values_in_copy_with: true
+      
+      # Riverpod code generation configuration  
+      riverpod_generator:
+        options:
+          scoped: true

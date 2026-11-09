@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:veteproyecto/core/services/storage_monitor.dart';
+import 'package:veteproyecto/core/ui/app_theme.dart';
+import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
+
+class _FakeStorageMonitor extends StorageMonitor {
+  _FakeStorageMonitor()
+      : super(mascotasDao: Object(), consultasDao: Object());
+
+  @override
+  Future<StorageCheckResult> canAddFiles(List<AttachmentFile> newFiles) async =>
+      const StorageCheckResult(
+        level: StorageWarningLevel.none,
+        currentSizeBytes: 0,
+        projectedSizeBytes: 0,
+        availableBytes: StorageMonitor.maxTotalSize,
+        message: '',
+      );
+}
+
+Consulta _makeConsulta({
+  String id = 'test-1',
+  String mascotaId = 'mascota-1',
+  ConsultaEstado estado = ConsultaEstado.pendiente,
+  required DateTime fecha,
+  String motivo = 'Vacuna anual',
+  String veterinario = 'Dr. Smith',
+}) {
+  return Consulta(
+    id: id,
+    mascotaId: mascotaId,
+    fechaConsulta: fecha,
+    motivo: motivo,
+    veterinario: veterinario,
+    adjuntos: const [],
+    estado: estado,
+    activa: true,
+    fechaAlta: fecha,
+  );
+}
+
+void main() {
+  group('HistoriaClinicaPage', () {
+    testWidgets(
+      'should show empty state when no consultas exist',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => [],
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('No hay consultas'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show ListView with 3 consultas in DESC order',
+      (tester) async {
+        final consultas = [
+          _makeConsulta(
+            id: '1',
+            fecha: DateTime(2026, 6, 4),
+            motivo: 'Consulta junio',
+          ),
+          _makeConsulta(
+            id: '2',
+            fecha: DateTime(2026, 8, 6),
+            motivo: 'Consulta agosto',
+          ),
+          _makeConsulta(
+            id: '3',
+            fecha: DateTime(2026, 7, 5),
+            motivo: 'Consulta julio',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => consultas,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Consulta agosto'), findsOneWidget);
+        expect(find.text('Consulta julio'), findsOneWidget);
+        expect(find.text('Consulta junio'), findsOneWidget);
+
+        // Verify DESC order: agosto > julio > junio
+        final agostoOffset =
+            tester.getTopLeft(find.text('Consulta agosto')).dy;
+        final julioOffset = tester.getTopLeft(find.text('Consulta julio')).dy;
+        final junioOffset = tester.getTopLeft(find.text('Consulta junio')).dy;
+        expect(agostoOffset, lessThan(julioOffset));
+        expect(julioOffset, lessThan(junioOffset));
+      },
+    );
+
+    testWidgets(
+      'should navigate to ConsultaFormPage with correct mascotaId when tap FAB',
+      (tester) async {
+        final router = GoRouter(
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) =>
+                  const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+            GoRoute(
+              path: '/consultas/nueva',
+              builder: (context, state) {
+                final mascotaId = state.extra as String;
+                return ConsultaFormPage(mascotaId: mascotaId);
+              },
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => [],
+              ),
+              storageMonitorProvider.overrideWithValue(_FakeStorageMonitor()),
+            ],
+            child: MaterialApp.router(
+              theme: AppTheme.darkTheme,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('fab_nueva_consulta')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ConsultaFormPage), findsOneWidget);
+        final formPage = tester.widget<ConsultaFormPage>(
+          find.byType(ConsultaFormPage),
+        );
+        expect(formPage.mascotaId, 'mascota-1');
+
+        // Campos editables: el motivo (requerido) debe aceptar texto.
+        await tester.enterText(
+          find.byKey(const Key('field_motivo')),
+          'Chequeo general',
+        );
+        await tester.pump();
+        expect(find.text('Chequeo general'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should navigate to ConsultaDetailPage when tap timeline card',
+      (tester) async {
+        final consulta = _makeConsulta(id: '1', fecha: DateTime(2026, 8, 6));
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => [consulta],
+              ),
+              consultaDetailProvider('1').overrideWith(
+                (ref) async => consulta,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(consulta.motivo));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ConsultaDetailPage), findsOneWidget);
+      },
+    );
+  });
+}
