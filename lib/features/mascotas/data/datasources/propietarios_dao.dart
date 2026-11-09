@@ -25,11 +25,35 @@ class PropietariosDao {
       ..sort((a, b) => a.nombre.compareTo(b.nombre));
   }
 
+  /// Devuelve todos los propietarios (activos e inactivos) ordenados por nombre.
+  ///
+  /// Usado por el listado cuando se habilita el toggle de inactivos.
+  Future<List<PropietarioCollection>> getAllPropietarios() async {
+    return _box.values
+        .map((e) => PropietarioCollection.fromMap(e))
+        .toList()
+      ..sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+  }
+
   Future<bool> softDeletePropietario(String id) async {
     final propietario = await getPropietarioById(id);
     if (propietario == null) return false;
     propietario.estado = false;
     propietario.fechaBaja = DateTime.now();
+    await _box.put(id, propietario.toMap());
+    return true;
+  }
+
+  /// Reactiva un propietario dado de baja.
+  ///
+  /// Deja `estado = true` y limpia `fechaBaja`.
+  Future<bool> reactivatePropietario(String id) async {
+    final propietario = await getPropietarioById(id);
+    if (propietario == null) return false;
+    propietario.estado = true;
+    propietario.fechaBaja = null;
     await _box.put(id, propietario.toMap());
     return true;
   }

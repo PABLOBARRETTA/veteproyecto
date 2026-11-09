@@ -15,6 +15,12 @@ class PropietariosRepositoryImpl implements IPropietariosRepository {
   }
 
   @override
+  Future<List<Propietario>> getAllIncludingInactive() async {
+    final list = await _dao.getAllPropietarios();
+    return list.map(_toEntity).toList();
+  }
+
+  @override
   Future<Propietario?> getById(String id) async {
     final item = await _dao.getPropietarioById(id);
     return item != null ? _toEntity(item) : null;
@@ -38,7 +44,16 @@ class PropietariosRepositoryImpl implements IPropietariosRepository {
   }
 
   @override
+  Future<Propietario> update(Propietario propietario) async {
+    await _dao.insertPropietario(_toCollection(propietario));
+    return propietario;
+  }
+
+  @override
   Future<bool> delete(String id) => _dao.softDeletePropietario(id);
+
+  @override
+  Future<bool> reactivate(String id) => _dao.reactivatePropietario(id);
 
   @override
   Future<int> count() => _dao.countActivePropietarios();

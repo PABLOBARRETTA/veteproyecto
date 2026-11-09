@@ -14,11 +14,11 @@
 | Chained PRs recommended | Yes |
 | Suggested split | PR1 dominio → PR2 datos/repo → PR3 use cases → PR4 providers/router → PR5 UI |
 | Delivery strategy | ask-on-risk |
-| Chain strategy | pending |
+| Chain strategy | feature-branch-chain (resuelto por el usuario) |
 
-Decision needed before apply: Yes
+Decision needed before apply: Resuelta — feature-branch-chain
 Chained PRs recommended: Yes
-Chain strategy: pending
+Chain strategy: feature-branch-chain (resuelto por el usuario)
 400-line budget risk: High
 
 ### Suggested Work Units
@@ -33,20 +33,20 @@ Chain strategy: pending
 
 ## Phase 1: Dominio (Foundation)
 
-- [ ] 1.1 Test `propietario_test.dart`: flags `clearDni/clearEmail/clearDireccion/clearFechaBaja` (REQ-002 Esc.3).
-- [ ] 1.2 Modificar `domain/entities/propietario.dart` con `copyWith` null-safe hasta pasar test.
-- [ ] 1.3 Crear `domain/exceptions/propietario_exceptions.dart` (`PropietarioValidationException(message, field)`) + test.
-- [ ] 1.4 Crear `domain/usecases/propietario_validator.dart` (nombre/apellido/teléfono obligatorios, DNI 7-8 dígitos opcional) + test.
-- [ ] 1.5 Test `propietarios_query_test.dart`: búsqueda parcial nombre/apellido/DNI, min 2, toggle inactivos, orden apellido+nombre, paginación y clamp (REQ-005/006/007).
-- [ ] 1.6 Crear `domain/usecases/propietarios_query.dart` (`PropietariosQuery`, `PagedPropietarios`, `queryPropietarios`, `defaultPropietariosPageSize=20`, `minPropietarioSearchLength=2`).
+- [x] 1.1 Test `propietario_test.dart`: flags `clearDni/clearEmail/clearDireccion/clearFechaBaja` (REQ-002 Esc.3).
+- [x] 1.2 Modificar `domain/entities/propietario.dart` con `copyWith` null-safe hasta pasar test.
+- [x] 1.3 Crear `domain/exceptions/propietario_exceptions.dart` (`PropietarioValidationException(message, field)`) + test.
+- [x] 1.4 Crear `domain/usecases/propietario_validator.dart` (nombre/apellido/teléfono obligatorios, DNI 7-8 dígitos opcional) + test.
+- [x] 1.5 Test `propietarios_query_test.dart`: búsqueda parcial nombre/apellido/DNI, min 2, toggle inactivos, orden apellido+nombre, paginación y clamp (REQ-005/006/007).
+- [x] 1.6 Crear `domain/usecases/propietarios_query.dart` (`PropietariosQuery`, `PagedPropietarios`, `queryPropietarios`, `defaultPropietariosPageSize=20`, `minPropietarioSearchLength=2`).
 
 ## Phase 2: Data & Repositorio
 
-- [ ] 2.1 Extender `domain/repositories/i_propietarios_repository.dart`: `getAllIncludingInactive`, `update`, `reactivate`.
-- [ ] 2.2 Test DAO: `getAllPropietarios` (activos+inactivos) y `reactivatePropietario` (estado=true, fechaBaja=null).
-- [ ] 2.3 Implementar en `data/datasources/propietarios_dao.dart` hasta pasar test.
-- [ ] 2.4 Test `propietarios_repository_impl_test.dart`: mapeo entity↔collection + delegación de los 3 métodos.
-- [ ] 2.5 Implementar en `data/repositories/propietarios_repository_impl.dart`.
+- [x] 2.1 Extender `domain/repositories/i_propietarios_repository.dart`: `getAllIncludingInactive`, `update`, `reactivate`.
+- [x] 2.2 Test DAO: `getAllPropietarios` (activos+inactivos) y `reactivatePropietario` (estado=true, fechaBaja=null).
+- [x] 2.3 Implementar en `data/datasources/propietarios_dao.dart` hasta pasar test.
+- [x] 2.4 Test `propietarios_repository_impl_test.dart`: mapeo entity↔collection + delegación de los 3 métodos.
+- [x] 2.5 Implementar en `data/repositories/propietarios_repository_impl.dart`.
 
 ## Phase 3: Use Cases
 
