@@ -16,6 +16,7 @@ import 'package:veteproyecto/features/turnos/domain/repositories/i_lista_espera_
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/turno_detail_page.dart';
 
 /// Fake en memoria de [ITurnosRepository] (mismo patrón que
 /// `test/features/turnos/presentation/pages/turno_form_page_test.dart`).
@@ -195,6 +196,42 @@ Widget _buildRouterHarness({
                 child: Text('detalle:${state.pathParameters['id']}'),
               ),
             ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Harness con las rutas reales `/agenda` y `/agenda/:id` (páginas reales,
+/// repos falsos) para verificar que una mutación en el detalle refresca la
+/// agenda al volver, sin recarga manual (REQ-008).
+Widget _buildAgendaDetalleHarness({
+  required ITurnosRepository turnosRepository,
+  required IVeterinariosRepository veterinariosRepository,
+  Map<String, Mascota> mascotas = const {},
+}) {
+  return ProviderScope(
+    overrides: [
+      turnosRepositoryProvider.overrideWithValue(turnosRepository),
+      veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      listaEsperaRepositoryProvider
+          .overrideWithValue(_FakeListaEsperaRepository()),
+      mascotaByIdProvider.overrideWith((ref, id) async => mascotas[id]),
+    ],
+    child: MaterialApp.router(
+      theme: AppTheme.darkTheme,
+      routerConfig: GoRouter(
+        initialLocation: '/agenda',
+        routes: [
+          GoRoute(
+            path: '/agenda',
+            builder: (_, __) => const AgendaPage(),
+          ),
+          GoRoute(
+            path: '/agenda/:id',
+            builder: (_, state) =>
+                TurnoDetailPage(turnoId: state.pathParameters['id']!),
           ),
         ],
       ),
@@ -607,6 +644,66 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('detalle:t1'), findsOneWidget);
+    });
+  });
+
+  group('AgendaPage — refresh tras mutación en el detalle (REQ-008)', () {
+    testWidgets(
+        'confirmar en el detalle actualiza la card al volver a la agenda',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(
+        id: 't1',
+        veterinarioId: 'v1',
+        inicio: hoy,
+        estado: TurnoEstado.pendiente,
+      );
+
+      await tester.pumpWidget(_buildAgendaDetalleHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        mascotas: {'m-t1': _mascota('m-t1', 'Firulais')},
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const Key('turno_card_t1'));
+      expect(
+        find.descendant(of: card, matching: find.text('Pendiente')),
+        findsOneWidget,
+      );
+
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      await tester
+          .ensureVisible(find.byKey(const Key('btn_confirmar_turno')));
+      await tester.tap(find.byKey(const Key('btn_confirmar_turno')));
+      await tester.pumpAndSettle();
+      expect(repo.store['t1']!.estado, TurnoEstado.confirmado);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_t1')),
+          matching: find.text('Confirmado'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_t1')),
+          matching: find.text('Pendiente'),
+        ),
+        findsNothing,
+      );
     });
   });
 }

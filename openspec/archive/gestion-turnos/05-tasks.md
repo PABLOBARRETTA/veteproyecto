@@ -61,3 +61,9 @@ Chain strategy: feature-branch-chain
 
 - [x] 5.1 `flutter test test/features/turnos test/core/router` → 263/263 passing.
 - [ ] 5.2 `flutter analyze` sin warnings. → Archivos del change sin issues; quedan 5 issues preexistentes fuera de alcance (`isar_database.dart` avoid_print, `pubspec.yaml` unnecessary_dev_dependency, `hive_database_turnos_test.dart` depend_on_referenced_packages, `vete_image_picker_test.dart` 2 unused_local_variable). No se tocan.
+
+## Phase 6: Cobertura de escenarios pendientes (post-verify)
+
+- [x] 6.1 REQ-001 Esc. "Navegar a Agenda": `test/core/router/app_router_test.dart` — test de widget que toca el destino "Agenda" del `NavigationBar` del `HomeShell` real y verifica navegación a `/agenda` + `AgendaPage`. RED verificado revirtiendo temporalmente `_routes[2]` a `/mascotas` (falla: espera `/agenda`, recibe `/mascotas`).
+- [x] 6.2 REQ-008 Esc. "Invalidación" (refresh de agenda): `test/features/turnos/presentation/pages/agenda_page_test.dart` — flujo agenda → detalle → Confirmar → volver: la card se actualiza a `Confirmado` sin recarga manual. RED verificado quitando temporalmente `invalidateTurnosProviders(...)` en `_confirmar` (falla: la card queda en `Pendiente`).
+
