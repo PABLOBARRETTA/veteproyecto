@@ -8,7 +8,11 @@ import 'package:veteproyecto/features/turnos/application/providers/turnos_provid
 import 'package:veteproyecto/features/turnos/data/models/lista_espera_entry_collection.dart';
 import 'package:veteproyecto/features/turnos/data/models/turno_collection.dart';
 import 'package:veteproyecto/features/turnos/data/models/veterinario_collection.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
+import 'package:veteproyecto/features/turnos/domain/usecases/confirm_turno_usecase.dart';
+import 'package:veteproyecto/features/turnos/domain/usecases/mark_turno_atendido_usecase.dart';
 
 void main() {
   late Directory tempDir;
@@ -102,5 +106,82 @@ void main() {
     final resultado = await container.read(veterinariosActivosProvider.future);
     expect(resultado, isA<List<Veterinario>>());
     expect(resultado, isEmpty);
+  });
+
+  group('providers de confirmación/atención (REQ-003/REQ-004)', () {
+    test('confirmTurnoUseCaseProvider y markTurnoAtendidoUseCaseProvider resuelven',
+        () {
+      expect(
+        () => container.read(confirmTurnoUseCaseProvider),
+        returnsNormally,
+      );
+      expect(
+        () => container.read(markTurnoAtendidoUseCaseProvider),
+        returnsNormally,
+      );
+      expect(
+        container.read(confirmTurnoUseCaseProvider),
+        isA<ConfirmTurnoUseCase>(),
+      );
+      expect(
+        container.read(markTurnoAtendidoUseCaseProvider),
+        isA<MarkTurnoAtendidoUseCase>(),
+      );
+    });
+  });
+
+  group('turnoByIdProvider (REQ-002)', () {
+    test('devuelve el turno sembrado en la caja temporal', () async {
+      final turno = Turno.create(
+        mascotaId: 'm1',
+        veterinarioId: 'v1',
+        fechaHoraInicio: DateTime(2026, 5, 1, 10),
+        fechaHoraFin: DateTime(2026, 5, 1, 11),
+        motivo: 'Control',
+      );
+      await Hive.box<TurnoCollection>('turnos')
+          .put(turno.id, TurnoCollection.fromEntity(turno));
+
+      final resultado =
+          await container.read(turnoByIdProvider(turno.id).future);
+
+      expect(resultado, isNotNull);
+      expect(resultado!.id, turno.id);
+      expect(resultado.estado, TurnoEstado.pendiente);
+    });
+
+    test('devuelve null para un id inexistente', () async {
+      final resultado =
+          await container.read(turnoByIdProvider('no-existe').future);
+      expect(resultado, isNull);
+    });
+  });
+
+  group('veterinarioByIdProvider', () {
+    test('devuelve el veterinario sembrado en la caja temporal', () async {
+      final veterinario = Veterinario(
+        id: 'v1',
+        nombre: 'Dra. Ana',
+        activo: true,
+        fechaAlta: DateTime(2026, 1, 1),
+      );
+      await Hive.box<VeterinarioCollection>('veterinarios').put(
+        veterinario.id,
+        VeterinarioCollection.fromEntity(veterinario),
+      );
+
+      final resultado =
+          await container.read(veterinarioByIdProvider('v1').future);
+
+      expect(resultado, isNotNull);
+      expect(resultado!.id, 'v1');
+      expect(resultado.nombre, 'Dra. Ana');
+    });
+
+    test('devuelve null para un id inexistente', () async {
+      final resultado =
+          await container.read(veterinarioByIdProvider('no-existe').future);
+      expect(resultado, isNull);
+    });
   });
 }

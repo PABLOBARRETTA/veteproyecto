@@ -11,10 +11,12 @@ import 'package:veteproyecto/features/turnos/domain/repositories/i_lista_espera_
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/cancel_turno_usecase.dart';
+import 'package:veteproyecto/features/turnos/domain/usecases/confirm_turno_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/create_turno_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/get_promotable_lista_espera_entries_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/get_turnos_by_rango_fecha_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/mark_turno_ausente_usecase.dart';
+import 'package:veteproyecto/features/turnos/domain/usecases/mark_turno_atendido_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/promote_lista_espera_entry_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/reschedule_turno_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/validate_turno_overlap_usecase.dart';
@@ -81,6 +83,15 @@ final cancelTurnoUseCaseProvider = Provider<CancelTurnoUseCase>((ref) {
   );
 });
 
+final confirmTurnoUseCaseProvider = Provider<ConfirmTurnoUseCase>((ref) {
+  return ConfirmTurnoUseCase(ref.watch(turnosRepositoryProvider));
+});
+
+final markTurnoAtendidoUseCaseProvider =
+    Provider<MarkTurnoAtendidoUseCase>((ref) {
+  return MarkTurnoAtendidoUseCase(ref.watch(turnosRepositoryProvider));
+});
+
 final markTurnoAusenteUseCaseProvider = Provider<MarkTurnoAusenteUseCase>((ref) {
   return MarkTurnoAusenteUseCase(
     ref.watch(turnosRepositoryProvider),
@@ -115,6 +126,29 @@ final turnosByRangoFechaProvider = FutureProvider.autoDispose
   final useCase = ref.watch(getTurnosByRangoFechaUseCaseProvider);
   return useCase.call(rango.inicio, rango.fin);
 });
+
+final turnoByIdProvider =
+    FutureProvider.autoDispose.family<Turno?, String>((ref, id) async {
+  return ref.watch(turnosRepositoryProvider).getById(id);
+});
+
+final veterinarioByIdProvider = FutureProvider.autoDispose
+    .family<Veterinario?, String>((ref, id) async {
+  return ref.watch(veterinariosRepositoryProvider).getById(id);
+});
+
+/// Invalida la consulta de agenda (todas las familias) y, opcionalmente, el
+/// detalle de un turno puntual, para reflejar mutaciones de estado sin recarga
+/// manual (REQ-008).
+void invalidateTurnosProviders(
+  void Function(ProviderOrFamily) invalidate, {
+  String? turnoId,
+}) {
+  invalidate(turnosByRangoFechaProvider);
+  if (turnoId != null) {
+    invalidate(turnoByIdProvider(turnoId));
+  }
+}
 
 final veterinariosActivosProvider =
     FutureProvider.autoDispose<List<Veterinario>>((ref) async {
