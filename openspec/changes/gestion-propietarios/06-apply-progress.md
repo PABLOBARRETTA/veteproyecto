@@ -12,7 +12,7 @@
 | Phase 1: Dominio | ✅ Completa | Batch 1 — commit `2088140` |
 | Phase 2: Data & Repositorio | ✅ Completa | Batch 2 — commit `cc72cae` |
 | Phase 3: Use Cases | ✅ Completa | Batch 3 — este documento |
-| Phase 4: Providers & Router | ⬜ Pendiente | — |
+| Phase 4: Providers & Router | ✅ Completa | Batch 4 — este documento |
 | Phase 5: UI | ⬜ Pendiente | — |
 | Phase 6: Verificación | ⬜ Pendiente | — |
 
@@ -107,13 +107,49 @@ de `id` se garantiza por construcción (lookup por `propietario.id`) más el rec
 
 None.
 
+## Batch 4 — Phase 4: Providers & Router
+
+### Cambios
+
+| Archivo | Acción | Qué se hizo |
+|---------|--------|-------------|
+| `lib/features/mascotas/presentation/providers/propietarios_provider.dart` | Modified | + `updatePropietarioUseCaseProvider`, `reactivatePropietarioUseCaseProvider`, `listPropietariosUseCaseProvider`, `propietariosPagedProvider` (autoDispose.family) y helper `invalidatePropietariosProviders` (4.2, REQ-008) |
+| `lib/core/router/app_router.dart` | Modified | Ruta anidada `editar` bajo `/propietarios/:id` → `PropietarioFormPage(propietarioId: id)` (4.3) |
+| `lib/features/mascotas/presentation/pages/propietario_form_page.dart` | Modified | Constructor acepta `propietarioId` opcional (mínimo para compilar la ruta; el prefill/update es Phase 5) |
+| `test/features/mascotas/presentation/providers/propietarios_provider_test.dart` | Created | 9 tests con Hive temporal + ProviderContainer (4.1) |
+| `test/core/router/app_router_test.dart` | Created | 2 tests de resolución de rutas con `appRouter.configuration.findMatch` (4.3) |
+
+### TDD Cycle Evidence
+
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 4.1/4.2 | `propietarios_provider_test.dart` | Unit/Integration (Hive + Riverpod) | ✅ 178/178 mascotas | ✅ Compile error: `updatePropietarioUseCaseProvider`, `reactivatePropietarioUseCaseProvider`, `listPropietariosUseCaseProvider`, `propietariosPagedProvider`, `invalidatePropietariosProviders` no existen | ✅ 9/9 | ✅ 9 casos (update persiste, reactivate, wiring list, default excluye inactivos+orden, showInactive, búsqueda parcial, paginación+clamp, invalidación con id, invalidación sin id) | ➖ Espejo de mascotas; helper puro |
+| 4.3 | `app_router_test.dart` | Unit (route config) | N/A (router sin tests previos) | ✅ `no routes for location: /propietarios/abc-123/editar` | ✅ 2/2 | ✅ 2 casos (editar + detalle preservado) | ➖ None needed |
+
+### Test Summary
+
+- **Total tests escritos (Batch 4)**: 11 (9 providers + 2 router)
+- **Total tests pasando**: `flutter test test/features/mascotas test/core/router` → 189/189 (178 baseline + 11 nuevos)
+- **Layers usados**: Unit/Integration Hive+Riverpod (9), Unit route config (2)
+- **Approval tests**: None — sin refactoring de código existente (solo aditivo)
+- **Safety net**: `flutter test test/features/mascotas` → 178/178 antes de tocar código
+- **flutter analyze**: sin warnings nuevos (5 issues preexistentes en archivos no tocados)
+
+### Desviaciones del Diseño
+
+La invalidación (REQ-008) se expone como helper puro `invalidatePropietariosProviders(void Function(ProviderOrFamily), {String? propietarioId})` para poder testearla sin widgets. Phase 5 (UI) lo invocará como `invalidatePropietariosProviders(ref.invalidate, propietarioId: ...)`. Se agregó el parámetro `propietarioId` a `PropietarioFormPage` en esta fase (solo declarativo) porque la ruta de edición lo requiere para compilar; la lógica de prefill/update queda para Phase 5 (5.4).
+
+### Issues Found
+
+None.
+
 ## Workload / PR Boundary
 
 - **Mode**: chained PR slice (feature-branch-chain)
-- **Current work unit**: Unit 3 — Use cases list/update/reactivate
-- **Boundary**: Arranca sobre PR2 (data + repo, commit `cc72cae`); termina con 3 use cases + 13 tests. Listado para PR3.
-- **Estimated review budget impact**: ~200 líneas (prod + tests), dentro del presupuesto de la rebanada.
+- **Current work unit**: Unit 4 — Providers Riverpod + ruta `:id/editar`
+- **Boundary**: Arranca sobre PR3 (use cases, commit `5fb37c9`); termina con 4 providers + helper de invalidación + ruta anidada + 11 tests. Listado para PR4.
+- **Estimated review budget impact**: ~180 líneas (prod + tests), dentro del presupuesto de la rebanada.
 
 ## Próximo Batch
 
-- Phase 4: Providers & Router (4.1–4.3) — base de este work unit.
+- Phase 5: UI (5.1–5.6) — pages + widget tests.

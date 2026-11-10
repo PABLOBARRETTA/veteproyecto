@@ -54,6 +54,15 @@ final appRouter = GoRouter(
                 final id = state.pathParameters['id']!;
                 return PropietarioDetailPage(id: id);
               },
+              routes: [
+                GoRoute(
+                  path: 'editar',
+                  builder: (context, state) {
+                    final id = state.pathParameters['id']!;
+                    return PropietarioFormPage(propietarioId: id);
+                  },
+                ),
+              ],
             ),
           ],
         ),

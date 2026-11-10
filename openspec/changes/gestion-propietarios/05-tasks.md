@@ -59,9 +59,9 @@ Chain strategy: feature-branch-chain (resuelto por el usuario)
 
 ## Phase 4: Providers & Router
 
-- [ ] 4.1 Test de providers: `updatePropietarioUseCaseProvider`, `reactivatePropietarioUseCaseProvider`, `propietariosPagedProvider`.
-- [ ] 4.2 Implementar en `presentation/providers/propietarios_provider.dart` + invalidación de `propietariosListProvider`/`propietariosPagedProvider`/`getPropietarioByIdProvider(id)` (REQ-008).
-- [ ] 4.3 Añadir ruta anidada `/propietarios/:id/editar` en `lib/core/router/app_router.dart`.
+- [x] 4.1 Test de providers: `updatePropietarioUseCaseProvider`, `reactivatePropietarioUseCaseProvider`, `propietariosPagedProvider`.
+- [x] 4.2 Implementar en `presentation/providers/propietarios_provider.dart` + invalidación de `propietariosListProvider`/`propietariosPagedProvider`/`getPropietarioByIdProvider(id)` (REQ-008).
+- [x] 4.3 Añadir ruta anidada `/propietarios/:id/editar` en `lib/core/router/app_router.dart`.
 
 ## Phase 5: UI
 

@@ -8,7 +8,9 @@ import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart'
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
 class PropietarioFormPage extends ConsumerStatefulWidget {
-  const PropietarioFormPage({super.key});
+  final String? propietarioId;
+
+  const PropietarioFormPage({super.key, this.propietarioId});
 
   @override
   ConsumerState<PropietarioFormPage> createState() => _PropietarioFormPageState();
