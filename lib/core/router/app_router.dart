@@ -8,6 +8,7 @@ import 'package:veteproyecto/features/mascotas/presentation/pages/propietario_de
 import 'package:veteproyecto/features/mascotas/presentation/pages/propietario_form_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/propietarios_page.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/turno_detail_page.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/mascotas',
@@ -70,6 +71,15 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/agenda',
           builder: (context, state) => const AgendaPage(),
+          routes: [
+            GoRoute(
+              path: ':id',
+              builder: (context, state) {
+                final id = state.pathParameters['id']!;
+                return TurnoDetailPage(turnoId: id);
+              },
+            ),
+          ],
         ),
         GoRoute(
           path: '/consultas/nueva',
@@ -108,8 +118,10 @@ class _HomeShellState extends State<HomeShell> {
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.pets), label: 'Mascotas'),
-          NavigationDestination(icon: Icon(Icons.people), label: 'Propietarios'),
-          NavigationDestination(icon: Icon(Icons.calendar_today), label: 'Agenda'),
+          NavigationDestination(
+              icon: Icon(Icons.people), label: 'Propietarios'),
+          NavigationDestination(
+              icon: Icon(Icons.calendar_today), label: 'Agenda'),
         ],
       ),
     );

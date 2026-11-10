@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
@@ -28,9 +29,11 @@ class _FakeTurnosRepository implements ITurnosRepository {
   Future<Turno?> getById(String id) async => store[id];
 
   @override
-  Future<List<Turno>> getTurnosByRangoFecha(DateTime inicio, DateTime fin) async {
+  Future<List<Turno>> getTurnosByRangoFecha(
+      DateTime inicio, DateTime fin) async {
     return store.values
-        .where((t) => t.fechaHoraInicio.isBefore(fin) && inicio.isBefore(t.fechaHoraFin))
+        .where((t) =>
+            t.fechaHoraInicio.isBefore(fin) && inicio.isBefore(t.fechaHoraFin))
         .toList();
   }
 
@@ -53,7 +56,8 @@ class _FakeVeterinariosRepository implements IVeterinariosRepository {
   _FakeVeterinariosRepository(this.veterinarios);
 
   @override
-  Future<List<Veterinario>> getAll({bool soloActivos = true}) async => veterinarios;
+  Future<List<Veterinario>> getAll({bool soloActivos = true}) async =>
+      veterinarios;
 
   @override
   Future<Veterinario?> getById(String id) async =>
@@ -152,13 +156,48 @@ Widget _buildHarness({
     overrides: [
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
-      listaEsperaRepositoryProvider
-          .overrideWithValue(listaEsperaRepository ?? _FakeListaEsperaRepository()),
+      listaEsperaRepositoryProvider.overrideWithValue(
+          listaEsperaRepository ?? _FakeListaEsperaRepository()),
       mascotaByIdProvider.overrideWith((ref, id) async => mascotas[id]),
     ],
     child: MaterialApp(
       theme: AppTheme.darkTheme,
       home: const AgendaPage(),
+    ),
+  );
+}
+
+/// Harness con GoRouter para verificar la navegación al detalle (REQ-002).
+Widget _buildRouterHarness({
+  required ITurnosRepository turnosRepository,
+  required IVeterinariosRepository veterinariosRepository,
+}) {
+  return ProviderScope(
+    overrides: [
+      turnosRepositoryProvider.overrideWithValue(turnosRepository),
+      veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      listaEsperaRepositoryProvider
+          .overrideWithValue(_FakeListaEsperaRepository()),
+    ],
+    child: MaterialApp.router(
+      theme: AppTheme.darkTheme,
+      routerConfig: GoRouter(
+        initialLocation: '/agenda',
+        routes: [
+          GoRoute(
+            path: '/agenda',
+            builder: (_, __) => const AgendaPage(),
+          ),
+          GoRoute(
+            path: '/agenda/:id',
+            builder: (_, state) => Scaffold(
+              body: Center(
+                child: Text('detalle:${state.pathParameters['id']}'),
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -177,7 +216,8 @@ void main() {
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: repo,
-        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
       ));
       // selectedDateProvider inicia en DateTime.now(), no en `hoy` fijo —
       // se navega explícitamente para alinear la vista con el turno sembrado.
@@ -199,14 +239,16 @@ void main() {
   });
 
   group('AgendaPage — cambio de vista', () {
-    testWidgets('vista semanal re-agrupa por día (mismo turno visible)', (tester) async {
+    testWidgets('vista semanal re-agrupa por día (mismo turno visible)',
+        (tester) async {
       _ampliarViewport(tester);
       final repo = _FakeTurnosRepository();
       repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: repo,
-        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
       ));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AgendaPage)),
@@ -228,7 +270,8 @@ void main() {
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: repo,
-        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
       ));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AgendaPage)),
@@ -245,16 +288,19 @@ void main() {
   });
 
   group('AgendaPage — navegación de fecha', () {
-    testWidgets('botón siguiente mueve selectedDateProvider y dispara nueva consulta',
+    testWidgets(
+        'botón siguiente mueve selectedDateProvider y dispara nueva consulta',
         (tester) async {
       _ampliarViewport(tester);
       final repo = _FakeTurnosRepository();
       repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
-      repo.store['t2'] = _turno(id: 't2', veterinarioId: 'v1', inicio: manana, motivo: 'Vacuna');
+      repo.store['t2'] = _turno(
+          id: 't2', veterinarioId: 'v1', inicio: manana, motivo: 'Vacuna');
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: repo,
-        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
       ));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AgendaPage)),
@@ -274,10 +320,12 @@ void main() {
   });
 
   group('AgendaPage — filtro por veterinario', () {
-    testWidgets('filtrar por un veterinario oculta turnos de otros', (tester) async {
+    testWidgets('filtrar por un veterinario oculta turnos de otros',
+        (tester) async {
       _ampliarViewport(tester);
       final repo = _FakeTurnosRepository();
-      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy, motivo: 'Turno Ana');
+      repo.store['t1'] = _turno(
+          id: 't1', veterinarioId: 'v1', inicio: hoy, motivo: 'Turno Ana');
       repo.store['t2'] = _turno(
         id: 't2',
         veterinarioId: 'v2',
@@ -287,8 +335,8 @@ void main() {
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: repo,
-        veterinariosRepository:
-            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana'), _vet('v2', 'Dr. Luis')]),
+        veterinariosRepository: _FakeVeterinariosRepository(
+            [_vet('v1', 'Dra. Ana'), _vet('v2', 'Dr. Luis')]),
       ));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AgendaPage)),
@@ -336,7 +384,8 @@ void main() {
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: turnosRepo,
-        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
         listaEsperaRepository: listaRepo,
       ));
       final container = ProviderScope.containerOf(
@@ -353,7 +402,8 @@ void main() {
       expect(turnosRepo.store.length, 1);
       // La propuesta aparece con la candidata del veterinario liberado.
       expect(find.byKey(const Key('lista_espera_panel')), findsOneWidget);
-      expect(find.byKey(const Key('lista_espera_tile_e-ausente')), findsOneWidget);
+      expect(
+          find.byKey(const Key('lista_espera_tile_e-ausente')), findsOneWidget);
       expect(find.text('Vacuna pendiente'), findsOneWidget);
       // Nada se promovió automáticamente (ADR-2).
       expect(listaRepo.promovidas, isEmpty);
@@ -374,7 +424,8 @@ void main() {
 
       await tester.pumpWidget(_buildHarness(
         turnosRepository: turnosRepo,
-        veterinariosRepository: _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
       ));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AgendaPage)),
@@ -532,6 +583,30 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('AgendaPage — tap a detalle (REQ-002/REQ-006)', () {
+    testWidgets('tocar una card navega a /agenda/:id', (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+
+      await tester.pumpWidget(_buildRouterHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('turno_card_t1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('detalle:t1'), findsOneWidget);
     });
   });
 }

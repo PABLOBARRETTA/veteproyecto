@@ -32,4 +32,16 @@ void main() {
       expect(match.fullPath, '/agenda');
     });
   });
+
+  group('appRouter — detalle de turno (REQ-002)', () {
+    test('resuelve /agenda/:id con el id como path parameter', () {
+      final match = appRouter.configuration.findMatch(
+        Uri.parse('/agenda/abc-123'),
+      );
+
+      expect(match.error, isNull);
+      expect(match.fullPath, '/agenda/:id');
+      expect(match.pathParameters['id'], 'abc-123');
+    });
+  });
 }

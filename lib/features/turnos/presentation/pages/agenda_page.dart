@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
@@ -58,7 +59,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     final nueva = switch (_vista) {
       AgendaVista.diario => fecha.add(Duration(days: delta)),
       AgendaVista.semanal => fecha.add(Duration(days: 7 * delta)),
-      AgendaVista.mensual => DateTime(fecha.year, fecha.month + delta, fecha.day),
+      AgendaVista.mensual =>
+        DateTime(fecha.year, fecha.month + delta, fecha.day),
     };
     ref.read(selectedDateProvider.notifier).state = nueva;
   }
@@ -111,7 +113,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   /// a nadie: la confirmación sigue siendo explícita del operador (REQ-007).
   Future<void> _cancelarTurno(Turno turno) async {
     try {
-      final resultado = await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
+      final resultado =
+          await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
       ref.read(promocionPropuestaProvider.notifier).state =
           resultado.promocionPropuesta;
       ref.invalidate(turnosByRangoFechaProvider);
@@ -164,9 +167,12 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
               data: (turnos) {
                 final filtrados = veterinarioId == null
                     ? turnos
-                    : turnos.where((t) => t.veterinarioId == veterinarioId).toList();
+                    : turnos
+                        .where((t) => t.veterinarioId == veterinarioId)
+                        .toList();
                 return switch (_vista) {
-                  AgendaVista.diario => _buildVistaDiaria(fecha, filtrados, rango),
+                  AgendaVista.diario =>
+                    _buildVistaDiaria(fecha, filtrados, rango),
                   AgendaVista.semanal => _buildVistaSemanal(rango, filtrados),
                   AgendaVista.mensual => _buildVistaMensual(fecha, filtrados),
                 };
@@ -219,12 +225,14 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
               ButtonSegment(value: AgendaVista.mensual, label: Text('Mensual')),
             ],
             selected: {_vista},
-            onSelectionChanged: (seleccion) => setState(() => _vista = seleccion.first),
+            onSelectionChanged: (seleccion) =>
+                setState(() => _vista = seleccion.first),
           ),
           const SizedBox(height: VeteSpacing.sm),
           VeterinarioDropdown(
             value: ref.watch(selectedVeterinarioIdProvider),
-            onChanged: (v) => ref.read(selectedVeterinarioIdProvider.notifier).state = v,
+            onChanged: (v) =>
+                ref.read(selectedVeterinarioIdProvider.notifier).state = v,
           ),
         ],
       ),
@@ -262,7 +270,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: dias.map((dia) {
-          final turnosDia = grupos[DateTime(dia.year, dia.month, dia.day)] ?? const <Turno>[];
+          final turnosDia =
+              grupos[DateTime(dia.year, dia.month, dia.day)] ?? const <Turno>[];
           return SizedBox(
             key: Key('columna_dia_${dia.year}-${dia.month}-${dia.day}'),
             width: 140,
@@ -288,7 +297,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     return GridView.builder(
       key: const Key('grid_vista_mensual'),
       padding: const EdgeInsets.all(VeteSpacing.md),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7),
+      gridDelegate:
+          const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7),
       itemCount: diasEnMes,
       itemBuilder: (context, index) {
         final dia = DateTime(fecha.year, fecha.month, index + 1);
@@ -356,14 +366,13 @@ class _TurnoCard extends ConsumerWidget {
     final mascotaNombre =
         ref.watch(mascotaByIdProvider(turno.mascotaId)).valueOrNull?.nombre ??
             turno.mascotaId;
-    final veterinarioNombre =
-        ref.watch(veterinarioByIdProvider(turno.veterinarioId))
-                .valueOrNull
-                ?.nombre ??
-            turno.veterinarioId;
+    final veterinarioNombre = ref
+            .watch(veterinarioByIdProvider(turno.veterinarioId))
+            .valueOrNull
+            ?.nombre ??
+        turno.veterinarioId;
 
-    final puedeCancelarse =
-        turno.estado.canTransitionTo(TurnoEstado.cancelado);
+    final puedeCancelarse = turno.estado.canTransitionTo(TurnoEstado.cancelado);
     final puedeMarcarseAusente =
         turno.estado.canTransitionTo(TurnoEstado.ausente);
     final acciones = <Widget>[
@@ -385,40 +394,46 @@ class _TurnoCard extends ConsumerWidget {
 
     return Card(
       key: Key('turno_card_${turno.id}'),
-      child: Padding(
-        padding: const EdgeInsets.all(VeteSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    turno.motivo,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
+      child: InkWell(
+        onTap: () => context.push('/agenda/${turno.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(VeteSpacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      turno.motivo,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                   ),
+                  const SizedBox(width: VeteSpacing.sm),
+                  Text(DateFormat('HH:mm').format(turno.fechaHoraInicio)),
+                ],
+              ),
+              const SizedBox(height: VeteSpacing.xs),
+              Wrap(
+                spacing: VeteSpacing.sm,
+                runSpacing: VeteSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  VeteChip(
+                    label: turno.estado.label,
+                    type: _chipType(turno.estado),
+                  ),
+                  Text('$mascotaNombre · $veterinarioNombre'),
+                ],
+              ),
+              if (acciones.isNotEmpty)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: acciones,
                 ),
-                const SizedBox(width: VeteSpacing.sm),
-                Text(DateFormat('HH:mm').format(turno.fechaHoraInicio)),
-              ],
-            ),
-            const SizedBox(height: VeteSpacing.xs),
-            Wrap(
-              spacing: VeteSpacing.sm,
-              runSpacing: VeteSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                VeteChip(
-                  label: turno.estado.label,
-                  type: _chipType(turno.estado),
-                ),
-                Text('$mascotaNombre · $veterinarioNombre'),
-              ],
-            ),
-            if (acciones.isNotEmpty)
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: acciones),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -32,6 +32,7 @@ class TurnoFormPage extends ConsumerStatefulWidget {
 class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _motivoController;
+  late final TextEditingController _observacionesController;
   late final bool _isEditMode;
 
   String? _veterinarioId;
@@ -48,6 +49,8 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
     final t = widget.existingTurno;
     _isEditMode = t != null;
     _motivoController = TextEditingController(text: t?.motivo ?? '');
+    _observacionesController =
+        TextEditingController(text: t?.observaciones ?? '');
     _veterinarioId = t?.veterinarioId;
     _fecha = t?.fechaHoraInicio;
     _horaInicio = t != null ? TimeOfDay.fromDateTime(t.fechaHoraInicio) : null;
@@ -57,6 +60,7 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
   @override
   void dispose() {
     _motivoController.dispose();
+    _observacionesController.dispose();
     super.dispose();
   }
 
@@ -86,20 +90,23 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
         _fecha == null ||
         _horaInicio == null ||
         _horaFin == null) {
-      setState(() => _errorMessage = 'Completá todos los campos requeridos antes de guardar');
+      setState(() => _errorMessage =
+          'Completá todos los campos requeridos antes de guardar');
       return;
     }
 
     final fecha = _fecha!;
-    final inicio = DateTime(
-        fecha.year, fecha.month, fecha.day, _horaInicio!.hour, _horaInicio!.minute);
-    final fin =
-        DateTime(fecha.year, fecha.month, fecha.day, _horaFin!.hour, _horaFin!.minute);
+    final inicio = DateTime(fecha.year, fecha.month, fecha.day,
+        _horaInicio!.hour, _horaInicio!.minute);
+    final fin = DateTime(
+        fecha.year, fecha.month, fecha.day, _horaFin!.hour, _horaFin!.minute);
 
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
     });
+
+    final observaciones = _observacionesController.text.trim();
 
     try {
       final Turno resultado;
@@ -116,6 +123,7 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
               fechaHoraInicio: inicio,
               fechaHoraFin: fin,
               motivo: _motivoController.text.trim(),
+              observaciones: observaciones.isEmpty ? null : observaciones,
             );
       }
       if (mounted) Navigator.of(context).pop(resultado);
@@ -177,6 +185,19 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
               IgnorePointer(
                 ignoring: _isEditMode,
                 child: MotivoConsultaInput(controller: _motivoController),
+              ),
+              const SizedBox(height: VeteSpacing.lg),
+              IgnorePointer(
+                ignoring: _isEditMode,
+                child: TextFormField(
+                  key: const Key('observaciones_input'),
+                  controller: _observacionesController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Observaciones',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
               ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: VeteSpacing.lg),
