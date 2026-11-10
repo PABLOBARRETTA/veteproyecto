@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_estado.dart';
@@ -130,10 +133,20 @@ void _ampliarViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+Mascota _mascota(String id, String nombre) => Mascota(
+      id: id,
+      nombre: nombre,
+      especie: Especie.perro,
+      sexo: Sexo.macho,
+      propietarioId: 'p-1',
+      fechaAlta: DateTime(2026, 1, 1),
+    );
+
 Widget _buildHarness({
   required ITurnosRepository turnosRepository,
   required IVeterinariosRepository veterinariosRepository,
   IListaEsperaRepository? listaEsperaRepository,
+  Map<String, Mascota> mascotas = const {},
 }) {
   return ProviderScope(
     overrides: [
@@ -141,6 +154,7 @@ Widget _buildHarness({
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
       listaEsperaRepositoryProvider
           .overrideWithValue(listaEsperaRepository ?? _FakeListaEsperaRepository()),
+      mascotaByIdProvider.overrideWith((ref, id) async => mascotas[id]),
     ],
     child: MaterialApp(
       theme: AppTheme.darkTheme,
@@ -370,6 +384,154 @@ void main() {
 
       expect(find.byKey(const Key('btn_marcar_ausente_t1')), findsNothing);
       expect(find.byKey(const Key('btn_cancelar_turno_t1')), findsOneWidget);
+    });
+  });
+
+  group('AgendaPage — cards enriquecidas (REQ-006)', () {
+    testWidgets('muestra el chip con el label del estado de cada turno',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['p'] = _turno(
+        id: 'p',
+        veterinarioId: 'v1',
+        inicio: DateTime(2026, 10, 6, 9, 0),
+        estado: TurnoEstado.pendiente,
+      );
+      repo.store['c'] = _turno(
+        id: 'c',
+        veterinarioId: 'v1',
+        inicio: DateTime(2026, 10, 6, 10, 0),
+        estado: TurnoEstado.confirmado,
+      );
+      repo.store['a'] = _turno(
+        id: 'a',
+        veterinarioId: 'v1',
+        inicio: DateTime(2026, 10, 6, 11, 0),
+        estado: TurnoEstado.atendido,
+      );
+      repo.store['x'] = _turno(
+        id: 'x',
+        veterinarioId: 'v1',
+        inicio: DateTime(2026, 10, 6, 12, 0),
+        estado: TurnoEstado.cancelado,
+      );
+      repo.store['u'] = _turno(
+        id: 'u',
+        veterinarioId: 'v1',
+        inicio: DateTime(2026, 10, 6, 13, 0),
+        estado: TurnoEstado.ausente,
+      );
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_p')),
+          matching: find.text('Pendiente'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_c')),
+          matching: find.text('Confirmado'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_a')),
+          matching: find.text('Atendido'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_x')),
+          matching: find.text('Cancelado'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('turno_card_u')),
+          matching: find.text('Ausente'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('muestra nombres de mascota y veterinario en la card',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        mascotas: {'m-t1': _mascota('m-t1', 'Firulais')},
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const Key('turno_card_t1'));
+      expect(
+        find.descendant(of: card, matching: find.textContaining('Firulais')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('Dra. Ana')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('usa el id como fallback cuando no hay mascota ni veterinario',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(
+        id: 't1',
+        veterinarioId: 'v-inexistente',
+        inicio: hoy,
+      );
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository: _FakeVeterinariosRepository([]),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const Key('turno_card_t1'));
+      expect(
+        find.descendant(of: card, matching: find.textContaining('m-t1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.textContaining('v-inexistente'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

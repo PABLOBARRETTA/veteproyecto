@@ -7,6 +7,7 @@ import 'package:veteproyecto/features/mascotas/presentation/pages/mascotas_page.
 import 'package:veteproyecto/features/mascotas/presentation/pages/propietario_detail_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/propietario_form_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/propietarios_page.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/mascotas',
@@ -67,6 +68,10 @@ final appRouter = GoRouter(
           ],
         ),
         GoRoute(
+          path: '/agenda',
+          builder: (context, state) => const AgendaPage(),
+        ),
+        GoRoute(
           path: '/consultas/nueva',
           builder: (context, state) {
             final mascotaId = state.extra as String;
@@ -89,7 +94,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
-  static const _routes = ['/mascotas', '/propietarios'];
+  static const _routes = ['/mascotas', '/propietarios', '/agenda'];
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +109,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.pets), label: 'Mascotas'),
           NavigationDestination(icon: Icon(Icons.people), label: 'Propietarios'),
+          NavigationDestination(icon: Icon(Icons.calendar_today), label: 'Agenda'),
         ],
       ),
     );

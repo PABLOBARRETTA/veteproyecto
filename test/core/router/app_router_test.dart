@@ -23,4 +23,13 @@ void main() {
       expect(match.pathParameters['id'], 'abc-123');
     });
   });
+
+  group('appRouter — agenda (REQ-001)', () {
+    test('resuelve /agenda sin error', () {
+      final match = appRouter.configuration.findMatch(Uri.parse('/agenda'));
+
+      expect(match.error, isNull);
+      expect(match.fullPath, '/agenda');
+    });
+  });
 }

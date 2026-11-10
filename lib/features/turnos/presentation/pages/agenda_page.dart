@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
+import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
@@ -319,6 +321,47 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   }
 
   Widget _buildTurnoCard(Turno turno) {
+    return _TurnoCard(
+      turno: turno,
+      onCancelar: () => _cancelarTurno(turno),
+      onMarcarAusente: () => _marcarAusente(turno),
+    );
+  }
+}
+
+/// Card de turno enriquecida (REQ-006): observa la mascota y el veterinario
+/// para mostrar sus nombres (fallback al id mientras cargan o si no existen),
+/// muestra el chip de estado y conserva las acciones cancelar/ausente.
+class _TurnoCard extends ConsumerWidget {
+  const _TurnoCard({
+    required this.turno,
+    required this.onCancelar,
+    required this.onMarcarAusente,
+  });
+
+  final Turno turno;
+  final VoidCallback onCancelar;
+  final VoidCallback onMarcarAusente;
+
+  ChipType _chipType(TurnoEstado estado) => switch (estado) {
+        TurnoEstado.pendiente => ChipType.warning,
+        TurnoEstado.confirmado => ChipType.info,
+        TurnoEstado.atendido => ChipType.success,
+        TurnoEstado.cancelado => ChipType.error,
+        TurnoEstado.ausente => ChipType.error,
+      };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mascotaNombre =
+        ref.watch(mascotaByIdProvider(turno.mascotaId)).valueOrNull?.nombre ??
+            turno.mascotaId;
+    final veterinarioNombre =
+        ref.watch(veterinarioByIdProvider(turno.veterinarioId))
+                .valueOrNull
+                ?.nombre ??
+            turno.veterinarioId;
+
     final puedeCancelarse =
         turno.estado.canTransitionTo(TurnoEstado.cancelado);
     final puedeMarcarseAusente =
@@ -329,24 +372,54 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
           key: Key('btn_marcar_ausente_${turno.id}'),
           tooltip: 'Marcar ausente',
           icon: const Icon(Icons.person_off),
-          onPressed: () => _marcarAusente(turno),
+          onPressed: onMarcarAusente,
         ),
       if (puedeCancelarse)
         IconButton(
           key: Key('btn_cancelar_turno_${turno.id}'),
           tooltip: 'Cancelar turno',
           icon: const Icon(Icons.event_busy),
-          onPressed: () => _cancelarTurno(turno),
+          onPressed: onCancelar,
         ),
     ];
+
     return Card(
       key: Key('turno_card_${turno.id}'),
-      child: ListTile(
-        title: Text(turno.motivo),
-        subtitle: Text(DateFormat('HH:mm').format(turno.fechaHoraInicio)),
-        trailing: acciones.isEmpty
-            ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: acciones),
+      child: Padding(
+        padding: const EdgeInsets.all(VeteSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    turno.motivo,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(width: VeteSpacing.sm),
+                Text(DateFormat('HH:mm').format(turno.fechaHoraInicio)),
+              ],
+            ),
+            const SizedBox(height: VeteSpacing.xs),
+            Wrap(
+              spacing: VeteSpacing.sm,
+              runSpacing: VeteSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                VeteChip(
+                  label: turno.estado.label,
+                  type: _chipType(turno.estado),
+                ),
+                Text('$mascotaNombre · $veterinarioNombre'),
+              ],
+            ),
+            if (acciones.isNotEmpty)
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: acciones),
+          ],
+        ),
       ),
     );
   }
