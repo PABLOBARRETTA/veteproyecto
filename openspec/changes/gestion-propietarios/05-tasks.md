@@ -65,14 +65,14 @@ Chain strategy: feature-branch-chain (resuelto por el usuario)
 
 ## Phase 5: UI
 
-- [ ] 5.1 Test `propietarios_page_test.dart`: `onTap`→detalle, debounce 300ms, toggle inactivos, paginación (REQ-001/005/006/007).
-- [ ] 5.2 Modificar `presentation/pages/propietarios_page.dart` (incluye `_PaginationBar` local y chip de estado).
-- [ ] 5.3 Test `propietario_form_page_test.dart`: prefill, validación y limpiar opcionales (REQ-002).
-- [ ] 5.4 Modificar `presentation/pages/propietario_form_page.dart` con `propietarioId` opcional.
-- [ ] 5.5 Test `propietario_detail_page_test.dart`: acciones Editar/Baja/Reactivar + confirmación (REQ-003/004).
-- [ ] 5.6 Modificar `presentation/pages/propietario_detail_page.dart`.
+- [x] 5.1 Test `propietarios_page_test.dart`: `onTap`→detalle, debounce 300ms, toggle inactivos, paginación (REQ-001/005/006/007).
+- [x] 5.2 Modificar `presentation/pages/propietarios_page.dart` (incluye `_PaginationBar` local y chip de estado).
+- [x] 5.3 Test `propietario_form_page_test.dart`: prefill, validación y limpiar opcionales (REQ-002).
+- [x] 5.4 Modificar `presentation/pages/propietario_form_page.dart` con `propietarioId` opcional.
+- [x] 5.5 Test `propietario_detail_page_test.dart`: acciones Editar/Baja/Reactivar + confirmación (REQ-003/004).
+- [x] 5.6 Modificar `presentation/pages/propietario_detail_page.dart`.
 
 ## Phase 6: Verificación
 
-- [ ] 6.1 `flutter test test/features/mascotas` → 100% verde.
-- [ ] 6.2 `flutter analyze` sin warnings nuevos.
+- [x] 6.1 `flutter test test/features/mascotas` → 100% verde.
+- [x] 6.2 `flutter analyze` sin warnings nuevos.

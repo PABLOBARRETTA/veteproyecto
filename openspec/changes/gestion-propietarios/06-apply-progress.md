@@ -11,10 +11,10 @@
 |------|--------|-------|
 | Phase 1: Dominio | ✅ Completa | Batch 1 — commit `2088140` |
 | Phase 2: Data & Repositorio | ✅ Completa | Batch 2 — commit `cc72cae` |
-| Phase 3: Use Cases | ✅ Completa | Batch 3 — este documento |
-| Phase 4: Providers & Router | ✅ Completa | Batch 4 — este documento |
-| Phase 5: UI | ⬜ Pendiente | — |
-| Phase 6: Verificación | ⬜ Pendiente | — |
+| Phase 3: Use Cases | ✅ Completa | Batch 3 — commit `5fb37c9` |
+| Phase 4: Providers & Router | ✅ Completa | Batch 4 — commit `d9a1915` |
+| Phase 5: UI | ✅ Completa | Batch 5 — pendiente de commit (PR5) |
+| Phase 6: Verificación | ✅ Completa | Batch 5 — este documento |
 
 ## Batch 1 — Phase 1: Dominio (commit `2088140`)
 
@@ -143,13 +143,53 @@ La invalidación (REQ-008) se expone como helper puro `invalidatePropietariosPro
 
 None.
 
+## Batch 5 — Phase 5: UI + Phase 6: Verificación
+
+### Cambios
+
+| Archivo | Acción | Qué se hizo |
+|---------|--------|-------------|
+| `test/features/mascotas/presentation/pages/propietarios_page_test.dart` | Created | 9 tests widget (5.1): paginación REQ-007, toggle inactivos REQ-006, búsqueda con debounce REQ-005, navegación a detalle/alta REQ-001, estado vacío |
+| `lib/features/mascotas/presentation/pages/propietarios_page.dart` | Modified | `propietariosPagedProvider(_buildQuery())`, debounce 300ms + min 2 chars, `FilterChip` Key('toggle-inactivos'), `_PaginationBar` local, `onTap`→detalle, FAB→alta, chip 'Inactivo' en tile (5.2) |
+| `test/features/mascotas/presentation/pages/propietario_form_page_test.dart` | Created | 5 tests widget (5.3): prefill+update REQ-002, validación nombre/DNI, limpiar opcionales Esc.3, alta con éxito |
+| `lib/features/mascotas/presentation/pages/propietario_form_page.dart` | Modified | Modo dual (`propietarioId` opcional), `_cargarPropietario()`, prefill controllers, save con `copyWith`+flags `clearDni/clearEmail/clearDireccion`, `invalidatePropietariosProviders`, snackbars éxito/error (5.4) |
+| `test/features/mascotas/presentation/pages/propietario_detail_page_test.dart` | Modified | Re-scope de 2 approval tests de chips a `descendant(of: ListTile)` + 7 tests nuevos (5.5): baja confirmada/cancelada REQ-003, reactivar REQ-004, menú Editar, chip de estado, detalle inexistente+Volver REQ-001 Esc.2 |
+| `lib/features/mascotas/presentation/pages/propietario_detail_page.dart` | Modified | `PopupMenuButton` en `VeteAppBar.actions` (Editar/Baja/Reactivar según estado), diálogo de confirmación con nombre, `_darDeBaja`/`_reactivar` con `invalidatePropietariosProviders`+snackbar+`pop()`, chip de estado Key('propietario-estado-chip'), filas Fecha de alta/baja, vista no-encontrado con Volver, catch `PropietarioValidationException` (5.6) |
+
+### TDD Cycle Evidence
+
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 5.1/5.2 | `propietarios_page_test.dart` | Widget | ✅ 189/189 (mascotas+router) | ✅ 9/9 fallan (página aún espejo de solo lectura) | ✅ 9/9 | ✅ 5 grupos (paginación 2 páginas, toggle, 3 casos de búsqueda, navegación, vacío) | ➖ `_PaginationBar` local espejo |
+| 5.3/5.4 | `propietario_form_page_test.dart` | Widget | ✅ 198/198 | ✅ 5/5 fallan (sin prefill/validación/limpiar) | ✅ 5/5 | ✅ 5 casos (prefill+update, nombre vacío, DNI inválido, vaciar opcionales, alta) | ➖ Espejo de `MascotaFormPage` |
+| 5.5/5.6 | `propietario_detail_page_test.dart` | Widget | ✅ 203/203 (con los 14 de 5.1–5.4) | ✅ 7/7 nuevos fallan (sin menú/chip/Volver); 9 existentes siguen verdes tras re-scope | ✅ 16/16 | ✅ 6 grupos (baja confirmada, baja cancelada, reactivar, Editar, chip activo/inactivo, detalle inexistente) | ✅ Re-scope de 2 approval tests de chips a `descendant(of: ListTile)` (aprobación preservada: verdes antes y después) |
+
+### Test Summary
+
+- **Total tests escritos (Batch 5)**: 21 (9 page + 5 form + 7 detail nuevos; + 2 approval re-scoped)
+- **Total tests pasando**: `flutter test test/features/mascotas test/core/router` → 210/210 (189 baseline + 21 nuevos)
+- **Layers usados**: Widget (21)
+- **Approval tests**: 2 re-scoped en detail (chips de mascota) con finder `descendant(of: ListTile)` — verdes antes y después del cambio de página
+- **Safety net**: 189/189 antes de la Fase 5; 210/210 al cierre
+- **flutter analyze**: sin warnings nuevos (5 issues preexistentes en archivos no tocados: `isar_database.dart`, `pubspec.yaml`, `hive_database_turnos_test.dart`, `vete_image_picker_test.dart`)
+
+### Desviaciones del Diseño
+
+Menor: el `Scaffold`/`VeteAppBar` del detalle se construye con `propietarioAsync.valueOrNull` para exponer el menú en `actions` mientras el body usa `.when(...)`. El menú se oculta (no se renderiza) mientras carga o ante error, evitando acciones sobre un propietario inexistente. Además se agregó la fila 'Fecha de alta' a `_DatosPersonalesCard` (el diseño solo pedía 'Fecha de baja' cuando `fechaBaja != null`); ambos son solo de lectura y no rompen approval tests.
+
+### Issues Found
+
+- **Fase 4 quedó sin tests en el commit `d9a1915`**: siguen sin trackear `test/core/router/` y `test/features/mascotas/presentation/providers/`. Pendiente incluir en el commit de PR5 (o commit de corrección) junto a los tests de Fase 5 (`propietarios_page_test.dart`, `propietario_form_page_test.dart`).
+- Los tests de `flutter test` en PowerShell no requieren `rg`; usar grep tool.
+
 ## Workload / PR Boundary
 
 - **Mode**: chained PR slice (feature-branch-chain)
-- **Current work unit**: Unit 4 — Providers Riverpod + ruta `:id/editar`
-- **Boundary**: Arranca sobre PR3 (use cases, commit `5fb37c9`); termina con 4 providers + helper de invalidación + ruta anidada + 11 tests. Listado para PR4.
-- **Estimated review budget impact**: ~180 líneas (prod + tests), dentro del presupuesto de la rebanada.
+- **Current work unit**: Unit 5 — UI pages + widget tests (cierra REQ-001..008)
+- **Boundary**: Arranca sobre PR4 (providers/router); termina con 3 pages modificadas + 21 tests nuevos + 2 re-scoped. Listado para PR5.
+- **Estimated review budget impact**: ~700–800 líneas (3 pages + 3 test files), por encima del presupuesto de 400 líneas; corresponde al corte final de la cadena.
 
 ## Próximo Batch
 
-- Phase 5: UI (5.1–5.6) — pages + widget tests.
+- Commit de PR5 (incluir los tests de Fase 4 sin trackear) y apertura del PR contra la base PR4.
+- `sdd-verify` formal sobre el change completo (REQ-001..008).

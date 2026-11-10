@@ -5,6 +5,7 @@ import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_spacing.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
+import 'package:veteproyecto/features/mascotas/domain/exceptions/propietario_exceptions.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
 class PropietarioFormPage extends ConsumerStatefulWidget {
@@ -13,7 +14,8 @@ class PropietarioFormPage extends ConsumerStatefulWidget {
   const PropietarioFormPage({super.key, this.propietarioId});
 
   @override
-  ConsumerState<PropietarioFormPage> createState() => _PropietarioFormPageState();
+  ConsumerState<PropietarioFormPage> createState() =>
+      _PropietarioFormPageState();
 }
 
 class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
@@ -26,6 +28,21 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
   final _direccionController = TextEditingController();
   bool _guardando = false;
 
+  Propietario? _propietarioOriginal;
+  bool _cargandoPropietario = false;
+  String? _errorCarga;
+
+  bool get _isEdit => widget.propietarioId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isEdit) {
+      _cargandoPropietario = true;
+      _cargarPropietario();
+    }
+  }
+
   @override
   void dispose() {
     _nombreController.dispose();
@@ -35,6 +52,39 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
     _dniController.dispose();
     _direccionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _cargarPropietario() async {
+    try {
+      final propietario =
+          await ref.read(getPropietarioByIdProvider(widget.propietarioId!).future);
+      if (!mounted) return;
+
+      if (propietario == null) {
+        setState(() {
+          _errorCarga = 'Propietario no encontrado';
+          _cargandoPropietario = false;
+        });
+        return;
+      }
+
+      setState(() {
+        _propietarioOriginal = propietario;
+        _nombreController.text = propietario.nombre;
+        _apellidoController.text = propietario.apellido;
+        _telefonoController.text = propietario.telefono;
+        _dniController.text = propietario.dni ?? '';
+        _emailController.text = propietario.email ?? '';
+        _direccionController.text = propietario.direccion ?? '';
+        _cargandoPropietario = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorCarga = 'Error al cargar el propietario: $e';
+        _cargandoPropietario = false;
+      });
+    }
   }
 
   String? _validateDni(String? value) {
@@ -52,31 +102,127 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
 
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_isEdit && _propietarioOriginal == null) return;
 
     setState(() => _guardando = true);
 
-    final propietario = Propietario(
-      id: Uuid().v4(),
-      nombre: _nombreController.text.trim(),
-      apellido: _apellidoController.text.trim(),
-      telefono: _telefonoController.text.trim(),
-      email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-      dni: _dniController.text.isEmpty ? null : _dniController.text,
-      direccion: _direccionController.text.isEmpty ? null : _direccionController.text,
-      fechaAlta: DateTime.now(),
-    );
+    try {
+      if (_isEdit) {
+        final dni = _dniController.text.trim();
+        final email = _emailController.text.trim();
+        final direccion = _direccionController.text.trim();
 
-    await ref.read(createPropietarioUseCaseProvider).call(propietario);
-    ref.invalidate(propietariosListProvider);
+        final actualizado = _propietarioOriginal!.copyWith(
+          nombre: _nombreController.text.trim(),
+          apellido: _apellidoController.text.trim(),
+          telefono: _telefonoController.text.trim(),
+          dni: dni.isEmpty ? null : dni,
+          clearDni: dni.isEmpty,
+          email: email.isEmpty ? null : email,
+          clearEmail: email.isEmpty,
+          direccion: direccion.isEmpty ? null : direccion,
+          clearDireccion: direccion.isEmpty,
+        );
 
-    if (mounted) Navigator.of(context).pop();
+        await ref.read(updatePropietarioUseCaseProvider).call(actualizado);
+        invalidatePropietariosProviders(
+          ref.invalidate,
+          propietarioId: widget.propietarioId,
+        );
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Propietario actualizado exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.of(context).pop();
+        }
+      } else {
+        final propietario = Propietario(
+          id: Uuid().v4(),
+          nombre: _nombreController.text.trim(),
+          apellido: _apellidoController.text.trim(),
+          telefono: _telefonoController.text.trim(),
+          email: _emailController.text.trim().isEmpty
+              ? null
+              : _emailController.text.trim(),
+          dni: _dniController.text.isEmpty ? null : _dniController.text,
+          direccion:
+              _direccionController.text.isEmpty ? null : _direccionController.text,
+          fechaAlta: DateTime.now(),
+        );
+
+        await ref.read(createPropietarioUseCaseProvider).call(propietario);
+        invalidatePropietariosProviders(ref.invalidate);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Propietario registrado exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.of(context).pop();
+        }
+      }
+    } on PropietarioValidationException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al guardar el propietario: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_cargandoPropietario) {
+      return const Scaffold(
+        appBar: VeteAppBar(title: 'Editar Propietario'),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_errorCarga != null) {
+      return Scaffold(
+        appBar: const VeteAppBar(title: 'Editar Propietario'),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              Text(_errorCarga!),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Volver'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
-      appBar: const VeteAppBar(
-        title: 'Nuevo Propietario',
+      appBar: VeteAppBar(
+        title: _isEdit ? 'Editar Propietario' : 'Nuevo Propietario',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -111,8 +257,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
                   labelText: 'DNI',
                   hintText: 'Ej: 12345678',
                   border: const OutlineInputBorder(),
-                  //prefixIcon: Icon(Icons.badge, color: VeteColors.accent),
-                  prefixIcon: Icon(Icons.badge, 
+                  prefixIcon: Icon(Icons.badge,
                   color: Theme.of(context).extension<VeteColors>()!.accent),
                 ),
                 keyboardType: TextInputType.number,
@@ -146,8 +291,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
                   labelText: 'Dirección',
                   hintText: 'Calle, número, piso, depto',
                   border: const OutlineInputBorder(),
-                  //prefixIcon: Icon(Icons.home, color: VeteColors.accent),
-                  prefixIcon: Icon(Icons.home, 
+                  prefixIcon: Icon(Icons.home,
                   color: Theme.of(context).extension<VeteColors>()!.accent),
                   alignLabelWithHint: true,
                 ),

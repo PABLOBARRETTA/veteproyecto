@@ -7,9 +7,120 @@ import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
+import 'package:veteproyecto/features/mascotas/domain/usecases/delete_propietario_usecase.dart';
+import 'package:veteproyecto/features/mascotas/domain/usecases/reactivate_propietario_usecase.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/propietario_detail_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+
+class _FakeDeletePropietarioUseCase implements DeletePropietarioUseCase {
+  String? deletedId;
+
+  @override
+  Future<bool> call(String id) async {
+    deletedId = id;
+    return true;
+  }
+}
+
+class _FakeReactivatePropietarioUseCase
+    implements ReactivatePropietarioUseCase {
+  String? reactivatedId;
+
+  @override
+  Future<bool> call(String id) async {
+    reactivatedId = id;
+    return true;
+  }
+}
+
+class _ListProbe extends ConsumerWidget {
+  final String detailPath;
+
+  const _ListProbe({this.detailPath = '/propietarios/prop-1'});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final propietarios = ref.watch(propietariosListProvider);
+    return Scaffold(
+      body: Column(
+        children: [
+          Text('lista:${propietarios.valueOrNull?.length ?? -1}'),
+          ElevatedButton(
+            onPressed: () => context.push(detailPath),
+            child: const Text('abrir detalle'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final _activePropietario = Propietario(
+  id: 'prop-1',
+  nombre: 'Juan',
+  apellido: 'Pérez',
+  dni: '12345678',
+  telefono: '555-1234',
+  fechaAlta: DateTime(2024, 1, 1),
+);
+
+final _inactivePropietario = _activePropietario.copyWith(
+  estado: false,
+  fechaBaja: DateTime(2025, 2, 1),
+);
+
+List<Override> _detailOverrides(Propietario propietario) => [
+      getPropietarioByIdProvider('prop-1')
+          .overrideWith((ref) async => propietario),
+      mascotasByPropietarioIdProvider('prop-1').overrideWith(
+        (ref) async => [],
+      ),
+    ];
+
+GoRouter _detailRouter() => GoRouter(
+      initialLocation: '/propietarios',
+      routes: [
+        GoRoute(
+          path: '/propietarios',
+          builder: (_, __) => const _ListProbe(),
+        ),
+        GoRoute(
+          path: '/propietarios/:id',
+          builder: (_, state) =>
+              PropietarioDetailPage(id: state.pathParameters['id']!),
+          routes: [
+            GoRoute(
+              path: 'editar',
+              builder: (_, state) => Scaffold(
+                body: Center(
+                  child: Text('editar:${state.pathParameters['id']}'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+Widget _wrapDetail({
+  required List<Override> overrides,
+  GoRouter? router,
+  String id = 'prop-1',
+}) {
+  return ProviderScope(
+    overrides: overrides,
+    child: router != null
+        ? MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            routerConfig: router,
+          )
+        : MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: PropietarioDetailPage(id: id),
+          ),
+  );
+}
 
 void main() {
   group('PropietarioDetailPage Widget Tests', () {
@@ -238,7 +349,12 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      final chip = tester.widget<VeteChip>(find.byType(VeteChip));
+      final chip = tester.widget<VeteChip>(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.byType(VeteChip),
+        ),
+      );
       expect(chip.type, ChipType.success);
     });
 
@@ -282,7 +398,12 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      final chip = tester.widget<VeteChip>(find.byType(VeteChip));
+      final chip = tester.widget<VeteChip>(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.byType(VeteChip),
+        ),
+      );
       expect(chip.type, ChipType.error);
     });
 
@@ -351,6 +472,233 @@ void main() {
 
       // Verify navigation occurred
       expect(find.text('Mascota Detail: m1'), findsOneWidget);
+    });
+  });
+
+  group('PropietarioDetailPage — REQ-003 dar de baja', () {
+    testWidgets(
+      'confirma con el nombre, invalida providers y muestra mensaje de éxito',
+      (tester) async {
+        final fakeDelete = _FakeDeletePropietarioUseCase();
+        var fetchCount = 0;
+
+        await tester.pumpWidget(
+          _wrapDetail(
+            overrides: [
+              ..._detailOverrides(_activePropietario),
+              deletePropietarioUseCaseProvider.overrideWith((ref) => fakeDelete),
+              propietariosListProvider.overrideWith((ref) async {
+                fetchCount++;
+                return <Propietario>[_activePropietario];
+              }),
+            ],
+            router: _detailRouter(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('lista:1'), findsOneWidget);
+
+        await tester.tap(find.text('abrir detalle'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(PopupMenuButton<String>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Dar de baja'));
+        await tester.pumpAndSettle();
+
+        final dialog = find.byType(AlertDialog);
+        expect(dialog, findsOneWidget);
+        expect(
+          find.descendant(of: dialog, matching: find.textContaining('Juan Pérez')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.widgetWithText(TextButton, 'Dar de baja'));
+        await tester.pumpAndSettle();
+
+        expect(fakeDelete.deletedId, 'prop-1');
+        expect(
+          find.text('Propietario dado de baja correctamente'),
+          findsOneWidget,
+        );
+        expect(fetchCount, greaterThanOrEqualTo(2));
+        expect(find.text('lista:1'), findsOneWidget);
+      },
+    );
+
+    testWidgets('cancelar la baja deja el propietario sin cambios', (tester) async {
+      final fakeDelete = _FakeDeletePropietarioUseCase();
+      var fetchCount = 0;
+
+      await tester.pumpWidget(
+        _wrapDetail(
+          overrides: [
+            ..._detailOverrides(_activePropietario),
+            deletePropietarioUseCaseProvider.overrideWith((ref) => fakeDelete),
+            propietariosListProvider.overrideWith((ref) async {
+              fetchCount++;
+              return <Propietario>[_activePropietario];
+            }),
+          ],
+          router: _detailRouter(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('abrir detalle'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dar de baja'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(fakeDelete.deletedId, isNull);
+      expect(fetchCount, 1);
+      expect(find.textContaining('correctamente'), findsNothing);
+      expect(find.text('Datos Personales'), findsOneWidget);
+    });
+  });
+
+  group('PropietarioDetailPage — REQ-004 reactivación', () {
+    testWidgets(
+      'muestra Reactivar para inactivo y reactiva con mensaje de éxito',
+      (tester) async {
+        final fakeReactivate = _FakeReactivatePropietarioUseCase();
+        var fetchCount = 0;
+
+        await tester.pumpWidget(
+          _wrapDetail(
+            overrides: [
+              ..._detailOverrides(_inactivePropietario),
+              reactivatePropietarioUseCaseProvider
+                  .overrideWith((ref) => fakeReactivate),
+              propietariosListProvider.overrideWith((ref) async {
+                fetchCount++;
+                return <Propietario>[_inactivePropietario];
+              }),
+            ],
+            router: _detailRouter(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('lista:1'), findsOneWidget);
+
+        await tester.tap(find.text('abrir detalle'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(PopupMenuButton<String>));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Reactivar'), findsOneWidget);
+        expect(find.text('Dar de baja'), findsNothing);
+
+        await tester.tap(find.text('Reactivar'));
+        await tester.pumpAndSettle();
+
+        expect(fakeReactivate.reactivatedId, 'prop-1');
+        expect(
+          find.text('Propietario reactivado exitosamente'),
+          findsOneWidget,
+        );
+        expect(fetchCount, greaterThanOrEqualTo(2));
+      },
+    );
+  });
+
+  group('PropietarioDetailPage — menú Editar', () {
+    testWidgets('el menú navega a la ruta de edición', (tester) async {
+      await tester.pumpWidget(
+        _wrapDetail(
+          overrides: _detailOverrides(_activePropietario),
+          router: _detailRouter(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('abrir detalle'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('editar:prop-1'), findsOneWidget);
+    });
+  });
+
+  group('PropietarioDetailPage — chip de estado', () {
+    testWidgets('muestra Activo para un propietario activo', (tester) async {
+      await tester.pumpWidget(
+        _wrapDetail(overrides: _detailOverrides(_activePropietario)),
+      );
+      await tester.pumpAndSettle();
+
+      final chip = tester.widget<VeteChip>(
+        find.byKey(const Key('propietario-estado-chip')),
+      );
+      expect(chip.label, 'Activo');
+      expect(chip.type, ChipType.success);
+    });
+
+    testWidgets('muestra Inactivo para un propietario dado de baja',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapDetail(overrides: _detailOverrides(_inactivePropietario)),
+      );
+      await tester.pumpAndSettle();
+
+      final chip = tester.widget<VeteChip>(
+        find.byKey(const Key('propietario-estado-chip')),
+      );
+      expect(chip.label, 'Inactivo');
+      expect(chip.type, ChipType.error);
+    });
+  });
+
+  group('PropietarioDetailPage — REQ-001 detalle inexistente', () {
+    testWidgets('muestra el estado no encontrado y permite volver al listado',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapDetail(
+          id: 'missing',
+          overrides: [
+            getPropietarioByIdProvider('missing')
+                .overrideWith((ref) async => null),
+            propietariosListProvider.overrideWith((ref) async => []),
+          ],
+          router: GoRouter(
+            initialLocation: '/propietarios',
+            routes: [
+              GoRoute(
+                path: '/propietarios',
+                builder: (_, __) =>
+                    const _ListProbe(detailPath: '/propietarios/missing'),
+              ),
+              GoRoute(
+                path: '/propietarios/:id',
+                builder: (_, state) =>
+                    PropietarioDetailPage(id: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('abrir detalle'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Propietario no encontrado'), findsOneWidget);
+
+      await tester.tap(find.text('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('lista:0'), findsOneWidget);
     });
   });
 }
