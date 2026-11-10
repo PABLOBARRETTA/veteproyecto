@@ -455,12 +455,18 @@ void main() {
       expect(find.text('Control anual'), findsOneWidget);
 
       // Tocar el dropdown de veterinario no debe abrir el menú (IgnorePointer).
-      await tester.tap(find.byKey(const Key('veterinario_dropdown')));
+      await tester.tap(
+        find.byKey(const Key('veterinario_dropdown')),
+        warnIfMissed: false,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Dr. Luis'), findsNothing);
 
       // Tocar el tile de mascota no debe abrir el selector (IgnorePointer).
-      await tester.tap(find.byKey(const Key('mascota_selector_tile')));
+      await tester.tap(
+        find.byKey(const Key('mascota_selector_tile')),
+        warnIfMissed: false,
+      );
       await tester.pumpAndSettle();
       expect(find.byType(ListView), findsNothing);
     });
@@ -599,7 +605,7 @@ void main() {
       final observacionesField = find.byKey(const Key('observaciones_input'));
       await tester.ensureVisible(observacionesField);
       await tester.pumpAndSettle();
-      await tester.tap(observacionesField);
+      await tester.tap(observacionesField, warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(tester.testTextInput.isVisible, isFalse,
