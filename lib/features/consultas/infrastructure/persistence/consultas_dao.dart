@@ -66,6 +66,11 @@ class ConsultasDao {
       activa: false,
       fechaAlta: consulta.fechaAlta,
       fechaBaja: DateTime.now(),
+      tipoEvento: consulta.tipoEvento,
+      loteVacuna: consulta.loteVacuna,
+      fechaVencimientoVacuna: consulta.fechaVencimientoVacuna,
+      protocoloAnestesia: consulta.protocoloAnestesia,
+      productoDesparasitante: consulta.productoDesparasitante,
     );
     
     await update(updated);

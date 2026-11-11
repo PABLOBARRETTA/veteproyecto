@@ -1,6 +1,8 @@
 import 'package:hive/hive.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/extensions/consulta_status_x.dart';
 
 part 'consulta_collection.g.dart';
 
@@ -51,6 +53,21 @@ class ConsultaCollection extends HiveObject {
   @HiveField(14)
   final DateTime? fechaBaja;
 
+  @HiveField(15)
+  final String tipoEvento;
+
+  @HiveField(16)
+  final String? loteVacuna;
+
+  @HiveField(17)
+  final DateTime? fechaVencimientoVacuna;
+
+  @HiveField(18)
+  final String? protocoloAnestesia;
+
+  @HiveField(19)
+  final String? productoDesparasitante;
+
   ConsultaCollection({
     required this.id,
     required this.mascotaId,
@@ -67,6 +84,11 @@ class ConsultaCollection extends HiveObject {
     required this.activa,
     required this.fechaAlta,
     this.fechaBaja,
+    this.tipoEvento = 'consultaGeneral',
+    this.loteVacuna,
+    this.fechaVencimientoVacuna,
+    this.protocoloAnestesia,
+    this.productoDesparasitante,
   });
 
   /// Serializa a Map para JSON
@@ -87,10 +109,18 @@ class ConsultaCollection extends HiveObject {
       'activa': activa,
       'fechaAlta': fechaAlta.toIso8601String(),
       'fechaBaja': fechaBaja?.toIso8601String(),
+      'tipoEvento': tipoEvento,
+      'loteVacuna': loteVacuna,
+      'fechaVencimientoVacuna': fechaVencimientoVacuna?.toIso8601String(),
+      'protocoloAnestesia': protocoloAnestesia,
+      'productoDesparasitante': productoDesparasitante,
     };
   }
 
   /// Deserializa desde Map
+  ///
+  /// Retrocompatible: registros legacy sin `tipoEvento` (REQ-022) se cargan
+  /// como `consultaGeneral` sin pérdida de datos.
   factory ConsultaCollection.fromMap(Map<String, dynamic> map) {
     return ConsultaCollection(
       id: map['id'] as String,
@@ -112,39 +142,22 @@ class ConsultaCollection extends HiveObject {
       fechaBaja: map['fechaBaja'] != null
           ? DateTime.parse(map['fechaBaja'] as String)
           : null,
+      tipoEvento: map['tipoEvento'] as String? ?? 'consultaGeneral',
+      loteVacuna: map['loteVacuna'] as String?,
+      fechaVencimientoVacuna: map['fechaVencimientoVacuna'] != null
+          ? DateTime.parse(map['fechaVencimientoVacuna'] as String)
+          : null,
+      protocoloAnestesia: map['protocoloAnestesia'] as String?,
+      productoDesparasitante: map['productoDesparasitante'] as String?,
     );
   }
 
   /// Soft-lock logic: Opción C (APROBADA)
-  /// 
-  /// Campos bloqueados cuando estado=finalizada:
-  /// - diagnostico, tratamiento, sintomas, fechaConsulta, veterinario, adjuntos
-  /// 
-  /// Campos editables cuando estado=finalizada:
-  /// - observaciones, proximaCita, motivo
+  ///
+  /// Delega en la matriz única del dominio `ConsultaStatusX` (REQ-026);
+  /// UI y persistencia consumen la misma regla central.
   bool isFieldEditableInEstado(String fieldName, ConsultaEstado estado) {
-    // Si el estado NO es finalizada, todos los campos son editables
-    if (estado != ConsultaEstado.finalizada) {
-      return true;
-    }
-
-    // Estado ES finalizada: validar campo por campo
-    const blockedFields = [
-      'diagnostico',
-      'tratamiento',
-      'sintomas',
-      'fechaConsulta',
-      'veterinario',
-      'adjuntos',
-    ];
-
-    // Si el campo está en la lista de bloqueados, NO es editable
-    if (blockedFields.contains(fieldName)) {
-      return false;
-    }
-
-    // Campos permitidos: observaciones, proximaCita, motivo
-    return true;
+    return estado.isFieldEditable(fieldName);
   }
   
   /// Convert from domain entity to Hive collection
@@ -165,6 +178,11 @@ class ConsultaCollection extends HiveObject {
       activa: entity.activa,
       fechaAlta: entity.fechaAlta,
       fechaBaja: entity.fechaBaja,
+      tipoEvento: entity.tipoEvento.toJson(),
+      loteVacuna: entity.loteVacuna,
+      fechaVencimientoVacuna: entity.fechaVencimientoVacuna,
+      protocoloAnestesia: entity.protocoloAnestesia,
+      productoDesparasitante: entity.productoDesparasitante,
     );
   }
   
@@ -186,6 +204,11 @@ class ConsultaCollection extends HiveObject {
       activa: activa,
       fechaAlta: fechaAlta,
       fechaBaja: fechaBaja,
+      tipoEvento: TipoEventoExtension.fromJson(tipoEvento),
+      loteVacuna: loteVacuna,
+      fechaVencimientoVacuna: fechaVencimientoVacuna,
+      protocoloAnestesia: protocoloAnestesia,
+      productoDesparasitante: productoDesparasitante,
     );
   }
 }

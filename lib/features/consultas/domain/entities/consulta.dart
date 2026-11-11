@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 
 /// Entidad de dominio para consultas veterinarias
 class Consulta {
@@ -18,6 +19,13 @@ class Consulta {
   final bool activa;
   final DateTime fechaAlta;
   final DateTime? fechaBaja;
+  final TipoEvento tipoEvento;
+
+  /// Campos opcionales según tipo de evento
+  final String? loteVacuna;
+  final DateTime? fechaVencimientoVacuna;
+  final String? protocoloAnestesia;
+  final String? productoDesparasitante;
 
   Consulta({
     required this.id,
@@ -35,6 +43,11 @@ class Consulta {
     required this.activa,
     required this.fechaAlta,
     this.fechaBaja,
+    this.tipoEvento = TipoEvento.consultaGeneral,
+    this.loteVacuna,
+    this.fechaVencimientoVacuna,
+    this.protocoloAnestesia,
+    this.productoDesparasitante,
   }) {
     // Validación de motivo
     final motivoTrimmed = motivo.trim();
@@ -71,6 +84,11 @@ class Consulta {
     DateTime? proximaCita,
     List<String>? adjuntos,
     ConsultaEstado? estado,
+    TipoEvento? tipoEvento,
+    String? loteVacuna,
+    DateTime? fechaVencimientoVacuna,
+    String? protocoloAnestesia,
+    String? productoDesparasitante,
   }) {
     const uuid = Uuid();
     return Consulta(
@@ -88,6 +106,11 @@ class Consulta {
       estado: estado ?? ConsultaEstado.pendiente,
       activa: true,
       fechaAlta: DateTime.now(),
+      tipoEvento: tipoEvento ?? TipoEvento.consultaGeneral,
+      loteVacuna: loteVacuna,
+      fechaVencimientoVacuna: fechaVencimientoVacuna,
+      protocoloAnestesia: protocoloAnestesia,
+      productoDesparasitante: productoDesparasitante,
     );
   }
 
@@ -108,6 +131,11 @@ class Consulta {
     bool? activa,
     DateTime? fechaAlta,
     DateTime? fechaBaja,
+    TipoEvento? tipoEvento,
+    String? loteVacuna,
+    DateTime? fechaVencimientoVacuna,
+    String? protocoloAnestesia,
+    String? productoDesparasitante,
   }) {
     return Consulta(
       id: id ?? this.id,
@@ -125,6 +153,11 @@ class Consulta {
       activa: activa ?? this.activa,
       fechaAlta: fechaAlta ?? this.fechaAlta,
       fechaBaja: fechaBaja ?? this.fechaBaja,
+      tipoEvento: tipoEvento ?? this.tipoEvento,
+      loteVacuna: loteVacuna ?? this.loteVacuna,
+      fechaVencimientoVacuna: fechaVencimientoVacuna ?? this.fechaVencimientoVacuna,
+      protocoloAnestesia: protocoloAnestesia ?? this.protocoloAnestesia,
+      productoDesparasitante: productoDesparasitante ?? this.productoDesparasitante,
     );
   }
 

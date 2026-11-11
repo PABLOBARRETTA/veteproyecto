@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 
 class ConsultaFormState {
@@ -15,6 +16,13 @@ class ConsultaFormState {
   final DateTime? proximaCita;
   final List<AttachmentFile> adjuntos;
   final ConsultaEstado estado;
+  final TipoEvento tipoEvento;
+
+  /// Campos opcionales según tipo de evento
+  final String? loteVacuna;
+  final DateTime? fechaVencimientoVacuna;
+  final String? protocoloAnestesia;
+  final String? productoDesparasitante;
   final Map<String, String> errors;
   final bool isLoading;
 
@@ -31,6 +39,11 @@ class ConsultaFormState {
     this.proximaCita,
     this.adjuntos = const [],
     this.estado = ConsultaEstado.pendiente,
+    this.tipoEvento = TipoEvento.consultaGeneral,
+    this.loteVacuna,
+    this.fechaVencimientoVacuna,
+    this.protocoloAnestesia,
+    this.productoDesparasitante,
     this.errors = const {},
     this.isLoading = false,
   });
@@ -48,6 +61,11 @@ class ConsultaFormState {
     DateTime? proximaCita,
     List<AttachmentFile>? adjuntos,
     ConsultaEstado? estado,
+    TipoEvento? tipoEvento,
+    String? loteVacuna,
+    DateTime? fechaVencimientoVacuna,
+    String? protocoloAnestesia,
+    String? productoDesparasitante,
     Map<String, String>? errors,
     bool? isLoading,
   }) {
@@ -64,6 +82,11 @@ class ConsultaFormState {
       proximaCita: proximaCita ?? this.proximaCita,
       adjuntos: adjuntos ?? this.adjuntos,
       estado: estado ?? this.estado,
+      tipoEvento: tipoEvento ?? this.tipoEvento,
+      loteVacuna: loteVacuna ?? this.loteVacuna,
+      fechaVencimientoVacuna: fechaVencimientoVacuna ?? this.fechaVencimientoVacuna,
+      protocoloAnestesia: protocoloAnestesia ?? this.protocoloAnestesia,
+      productoDesparasitante: productoDesparasitante ?? this.productoDesparasitante,
       errors: errors ?? this.errors,
       isLoading: isLoading ?? this.isLoading,
     );
@@ -113,6 +136,34 @@ class ConsultaFormNotifier extends StateNotifier<ConsultaFormState> {
 
   void updateEstado(ConsultaEstado estado) {
     state = state.copyWith(estado: estado);
+  }
+
+  /// Cambia el tipo de evento y limpia los campos condicionales del tipo
+  /// anterior para evitar que datos de otro tipo se persistan (REQ-021).
+  void updateTipoEvento(TipoEvento tipoEvento) {
+    state = state.copyWith(
+      tipoEvento: tipoEvento,
+      loteVacuna: null,
+      fechaVencimientoVacuna: null,
+      protocoloAnestesia: null,
+      productoDesparasitante: null,
+    );
+  }
+
+  void updateLoteVacuna(String? loteVacuna) {
+    state = state.copyWith(loteVacuna: loteVacuna);
+  }
+
+  void updateFechaVencimientoVacuna(DateTime? fecha) {
+    state = state.copyWith(fechaVencimientoVacuna: fecha);
+  }
+
+  void updateProtocoloAnestesia(String? protocoloAnestesia) {
+    state = state.copyWith(protocoloAnestesia: protocoloAnestesia);
+  }
+
+  void updateProductoDesparasitante(String? productoDesparasitante) {
+    state = state.copyWith(productoDesparasitante: productoDesparasitante);
   }
 
   void updateFechaConsulta(DateTime fecha) {

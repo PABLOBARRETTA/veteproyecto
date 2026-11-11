@@ -32,13 +32,18 @@ class ConsultaCollectionAdapter extends TypeAdapter<ConsultaCollection> {
       activa: fields[12] as bool,
       fechaAlta: fields[13] as DateTime,
       fechaBaja: fields[14] as DateTime?,
+      tipoEvento: fields[15] as String,
+      loteVacuna: fields[16] as String?,
+      fechaVencimientoVacuna: fields[17] as DateTime?,
+      protocoloAnestesia: fields[18] as String?,
+      productoDesparasitante: fields[19] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ConsultaCollection obj) {
     writer
-      ..writeByte(15)
+      ..writeByte(20)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -68,7 +73,17 @@ class ConsultaCollectionAdapter extends TypeAdapter<ConsultaCollection> {
       ..writeByte(13)
       ..write(obj.fechaAlta)
       ..writeByte(14)
-      ..write(obj.fechaBaja);
+      ..write(obj.fechaBaja)
+      ..writeByte(15)
+      ..write(obj.tipoEvento)
+      ..writeByte(16)
+      ..write(obj.loteVacuna)
+      ..writeByte(17)
+      ..write(obj.fechaVencimientoVacuna)
+      ..writeByte(18)
+      ..write(obj.protocoloAnestesia)
+      ..writeByte(19)
+      ..write(obj.productoDesparasitante);
   }
 
   @override

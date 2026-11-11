@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/features/consultas/data/models/consulta_collection.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 
 void main() {
+  final validFechaConsulta = DateTime(2026, 8, 5, 10, 30);
+  final validFechaAlta = DateTime(2026, 8, 5, 9, 0);
+
   group('ConsultaCollection Hive Model', () {
-    final validFechaConsulta = DateTime(2026, 8, 5, 10, 30);
-    final validFechaAlta = DateTime(2026, 8, 5, 9, 0);
 
     test('should serialize to Map correctly', () {
       // Arrange
@@ -185,6 +188,138 @@ void main() {
         collection.isFieldEditableInEstado('motivo', ConsultaEstado.finalizada),
         isTrue,
         reason: 'Motivo SÍ debe ser editable cuando estado=finalizada (para corregir typos)',
+      );
+    });
+  });
+
+  group('Retrocompatibilidad tipoEvento (REQ-022)', () {
+    test(
+        'should deserialize legacy Map without tipoEvento as consultaGeneral',
+        () {
+      // Arrange — registro persistido antes de historia-clinica-v2
+      final legacyMap = {
+        'id': 'legacy-id',
+        'mascotaId': 'mascota-456',
+        'fechaConsulta': validFechaConsulta.toIso8601String(),
+        'motivo': 'Consulta de control',
+        'veterinario': 'Dr. García',
+        'adjuntos': <String>[],
+        'estado': 'finalizada',
+        'activa': true,
+        'fechaAlta': validFechaAlta.toIso8601String(),
+        'fechaBaja': null,
+      };
+
+      // Act
+      final collection = ConsultaCollection.fromMap(legacyMap);
+
+      // Assert — sin pérdida de datos (REQ-022)
+      expect(collection.tipoEvento, 'consultaGeneral');
+      expect(collection.toEntity().tipoEvento, TipoEvento.consultaGeneral);
+      expect(collection.motivo, 'Consulta de control');
+      expect(collection.veterinario, 'Dr. García');
+      expect(collection.estado, 'finalizada');
+    });
+
+    test('should deserialize unknown tipoEvento value as consultaGeneral', () {
+      final map = {
+        'id': 'legacy-id',
+        'mascotaId': 'mascota-456',
+        'fechaConsulta': validFechaConsulta.toIso8601String(),
+        'motivo': 'Consulta de control',
+        'veterinario': 'Dr. García',
+        'adjuntos': <String>[],
+        'estado': 'pendiente',
+        'activa': true,
+        'fechaAlta': validFechaAlta.toIso8601String(),
+        'fechaBaja': null,
+        'tipoEvento': 'valorDesconocido',
+      };
+
+      final collection = ConsultaCollection.fromMap(map);
+
+      expect(collection.toEntity().tipoEvento, TipoEvento.consultaGeneral);
+    });
+
+    test('should roundtrip entity with tipoEvento and optional fields', () {
+      // Arrange
+      final entity = Consulta(
+        id: 'roundtrip-id',
+        mascotaId: 'mascota-456',
+        fechaConsulta: validFechaConsulta,
+        motivo: 'Vacuna anual',
+        veterinario: 'Dr. García',
+        adjuntos: const [],
+        estado: ConsultaEstado.finalizada,
+        activa: true,
+        fechaAlta: validFechaAlta,
+        tipoEvento: TipoEvento.vacunacion,
+        loteVacuna: 'L-2026-42',
+        fechaVencimientoVacuna: DateTime(2027, 8, 5),
+      );
+
+      // Act
+      final collection = ConsultaCollection.fromEntity(entity);
+      final restored = collection.toEntity();
+
+      // Assert
+      expect(restored.tipoEvento, TipoEvento.vacunacion);
+      expect(restored.loteVacuna, 'L-2026-42');
+      expect(restored.fechaVencimientoVacuna, DateTime(2027, 8, 5));
+      expect(collection.toMap()['tipoEvento'], 'vacunacion');
+    });
+  });
+
+  group('Soft-lock tipoEvento (REQ-021/REQ-026)', () {
+    test(
+        'should block tipoEvento and conditional clinical fields when finalizada',
+        () {
+      // Arrange
+      final collection = ConsultaCollection(
+        id: 'test-id',
+        mascotaId: 'mascota-456',
+        fechaConsulta: validFechaConsulta,
+        motivo: 'Vacuna anual',
+        veterinario: 'Dr. García',
+        estado: 'finalizada',
+        adjuntos: [],
+        activa: true,
+        fechaAlta: validFechaAlta,
+        tipoEvento: 'vacunacion',
+      );
+
+      // Act & Assert — tipo bloqueado como el soft-lock existente (REQ-021 Esc.3)
+      expect(
+        collection.isFieldEditableInEstado('tipoEvento', ConsultaEstado.finalizada),
+        isFalse,
+        reason: 'TipoEvento NO debe ser editable cuando estado=finalizada',
+      );
+
+      // Campos clínicos condicionales también bloqueados
+      expect(
+        collection.isFieldEditableInEstado('loteVacuna', ConsultaEstado.finalizada),
+        isFalse,
+      );
+      expect(
+        collection.isFieldEditableInEstado(
+            'fechaVencimientoVacuna', ConsultaEstado.finalizada),
+        isFalse,
+      );
+      expect(
+        collection.isFieldEditableInEstado(
+            'protocoloAnestesia', ConsultaEstado.finalizada),
+        isFalse,
+      );
+      expect(
+        collection.isFieldEditableInEstado(
+            'productoDesparasitante', ConsultaEstado.finalizada),
+        isFalse,
+      );
+
+      // Comportamiento preservado en estados no finalizados (REQ-026)
+      expect(
+        collection.isFieldEditableInEstado('tipoEvento', ConsultaEstado.pendiente),
+        isTrue,
       );
     });
   });

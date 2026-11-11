@@ -30,18 +30,18 @@ class VeterinarioCollectionAdapter extends TypeAdapter<VeterinarioCollection> {
   void write(BinaryWriter writer, VeterinarioCollection obj) {
     writer
       ..writeByte(6)
-      ..writeByte(0)
-      ..write(obj.id)
-      ..writeByte(1)
-      ..write(obj.nombre)
-      ..writeByte(2)
-      ..write(obj.especialidad)
       ..writeByte(3)
       ..write(obj.activo)
+      ..writeByte(2)
+      ..write(obj.especialidad)
       ..writeByte(4)
       ..write(obj.fechaAlta)
       ..writeByte(5)
-      ..write(obj.fechaBaja);
+      ..write(obj.fechaBaja)
+      ..writeByte(0)
+      ..write(obj.id)
+      ..writeByte(1)
+      ..write(obj.nombre);
   }
 
   @override

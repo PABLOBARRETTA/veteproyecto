@@ -11,6 +11,7 @@ import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
@@ -304,6 +305,131 @@ void main() {
       final field = tester
           .widget<InkWell>(find.byKey(const Key('field_proxima_cita')));
       expect(field.onTap, isNotNull);
+    });
+  });
+
+  group('ConsultaFormPage tipo de evento (REQ-021)', () {
+    Future<void> selectTipo(WidgetTester tester, String label) async {
+      await tester.tap(find.byKey(const Key('field_tipo_evento')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Map<String, dynamic> savedByMotivo(String motivo) {
+      final box = Hive.box<Map>('consultas');
+      return box.values
+          .map((e) => Map<String, dynamic>.from(e))
+          .firstWhere((m) => m['motivo'] == motivo);
+    }
+
+    testWidgets('should persist selected tipoEvento and conditional fields',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await selectTipo(tester, 'Vacunación');
+      expect(find.byKey(const Key('tipo_evento_badge')), findsOneWidget);
+
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Vacuna anual');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await tester.enterText(
+          find.byKey(const Key('field_lote_vacuna')), 'L-2026-42');
+      await _tapGuardar(tester);
+
+      final saved = savedByMotivo('Vacuna anual');
+      expect(saved['tipoEvento'], 'vacunacion');
+      expect(saved['loteVacuna'], 'L-2026-42');
+    });
+
+    testWidgets('should default to consulta_general when no tipo selected',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      // Dropdown seleccionado + badge muestran el default
+      expect(find.text('Consulta General'), findsNWidgets(2));
+
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Control sin tipo');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _tapGuardar(tester);
+
+      final saved = savedByMotivo('Control sin tipo');
+      expect(saved['tipoEvento'], 'consultaGeneral');
+    });
+
+    testWidgets('should disable tipoEvento selector when estado=finalizada',
+        (tester) async {
+      final existing = Consulta(
+        id: 'consulta-locked',
+        mascotaId: 'mascota-1',
+        fechaConsulta: DateTime(2026, 8, 6),
+        motivo: 'Control',
+        veterinario: 'Dr. López',
+        adjuntos: const [],
+        estado: ConsultaEstado.finalizada,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+        tipoEvento: TipoEvento.vacunacion,
+        loteVacuna: 'L-OLD',
+      );
+      await tester.pumpWidget(_buildPage(existing: existing));
+      await tester.pumpAndSettle();
+
+      final dropdown = tester.widget<DropdownButtonFormField<TipoEvento>>(
+          find.byKey(const Key('field_tipo_evento')));
+      expect(dropdown.onChanged, isNull,
+          reason: 'tipoEvento bloqueado como el soft-lock existente');
+
+      final lote = tester
+          .widget<TextFormField>(find.byKey(const Key('field_lote_vacuna')));
+      expect(lote.enabled, isFalse);
+
+      final fechaVenc = tester.widget<InkWell>(
+          find.byKey(const Key('field_fecha_vencimiento_vacuna')));
+      expect(fechaVenc.onTap, isNull);
+    });
+
+    testWidgets('should show conditional fields per tipo and clear on switch',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      // Default: sin campos condicionales
+      expect(find.byKey(const Key('field_lote_vacuna')), findsNothing);
+      expect(find.byKey(const Key('field_fecha_vencimiento_vacuna')),
+          findsNothing);
+      expect(
+          find.byKey(const Key('field_protocolo_anestesia')), findsNothing);
+      expect(find.byKey(const Key('field_producto_desparasitante')),
+          findsNothing);
+
+      await selectTipo(tester, 'Vacunación');
+      expect(find.byKey(const Key('field_lote_vacuna')), findsOneWidget);
+      expect(find.byKey(const Key('field_fecha_vencimiento_vacuna')),
+          findsOneWidget);
+      await tester.enterText(
+          find.byKey(const Key('field_lote_vacuna')), 'L-TEMP');
+
+      await selectTipo(tester, 'Cirugía');
+      expect(find.byKey(const Key('field_lote_vacuna')), findsNothing);
+      expect(
+          find.byKey(const Key('field_protocolo_anestesia')), findsOneWidget);
+
+      await selectTipo(tester, 'Desparasitación');
+      expect(find.byKey(const Key('field_protocolo_anestesia')), findsNothing);
+      expect(find.byKey(const Key('field_producto_desparasitante')),
+          findsOneWidget);
+
+      // Al volver a vacunación el lote del tipo anterior quedó limpio
+      await selectTipo(tester, 'Vacunación');
+      expect(tester.widget<TextFormField>(
+              find.byKey(const Key('field_lote_vacuna'))).controller!.text,
+          isEmpty);
     });
   });
 

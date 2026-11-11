@@ -9,6 +9,8 @@ import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/extensions/consulta_status_x.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 
 class ConsultaFormPage extends ConsumerStatefulWidget {
@@ -26,15 +28,6 @@ class ConsultaFormPage extends ConsumerStatefulWidget {
 }
 
 class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
-  static const _lockedFieldsWhenFinalizada = {
-    'diagnostico',
-    'tratamiento',
-    'sintomas',
-    'fechaConsulta',
-    'veterinario',
-    'adjuntos',
-  };
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _motivoController;
   late final TextEditingController _sintomasController;
@@ -42,17 +35,21 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   late final TextEditingController _tratamientoController;
   late final TextEditingController _observacionesController;
   late final TextEditingController _veterinarioController;
+  late final TextEditingController _loteVacunaController;
+  late final TextEditingController _protocoloAnestesiaController;
+  late final TextEditingController _productoDesparasitanteController;
 
   late ConsultaEstado _estado;
+  late TipoEvento _tipoEvento;
   late bool _isEditMode;
   late DateTime _fechaConsulta;
   DateTime? _proximaCita;
+  DateTime? _fechaVencimientoVacuna;
   List<AttachmentFile> _adjuntos = [];
 
-  bool _isEditable(String fieldName) {
-    if (_estado != ConsultaEstado.finalizada) return true;
-    return !_lockedFieldsWhenFinalizada.contains(fieldName);
-  }
+  /// Delega en la matriz única del dominio (REQ-026): UI y persistencia
+  /// consumen la misma regla central `ConsultaStatusX`.
+  bool _isEditable(String fieldName) => _estado.isFieldEditable(fieldName);
 
   String _formatDate(DateTime date) {
     try {
@@ -75,9 +72,16 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _observacionesController =
         TextEditingController(text: c?.observaciones ?? '');
     _veterinarioController = TextEditingController(text: c?.veterinario ?? '');
+    _loteVacunaController = TextEditingController(text: c?.loteVacuna ?? '');
+    _protocoloAnestesiaController =
+        TextEditingController(text: c?.protocoloAnestesia ?? '');
+    _productoDesparasitanteController =
+        TextEditingController(text: c?.productoDesparasitante ?? '');
     _estado = c?.estado ?? ConsultaEstado.pendiente;
+    _tipoEvento = c?.tipoEvento ?? TipoEvento.consultaGeneral;
     _fechaConsulta = c?.fechaConsulta ?? DateTime.now();
     _proximaCita = c?.proximaCita;
+    _fechaVencimientoVacuna = c?.fechaVencimientoVacuna;
     _adjuntos = [];
   }
 
@@ -89,6 +93,9 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _tratamientoController.dispose();
     _observacionesController.dispose();
     _veterinarioController.dispose();
+    _loteVacunaController.dispose();
+    _protocoloAnestesiaController.dispose();
+    _productoDesparasitanteController.dispose();
     super.dispose();
   }
 
@@ -149,6 +156,23 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       activa: true,
       fechaAlta: existing?.fechaAlta ?? DateTime.now(),
       fechaBaja: existing?.fechaBaja,
+      tipoEvento: _tipoEvento,
+      loteVacuna: _tipoEvento == TipoEvento.vacunacion &&
+              _loteVacunaController.text.trim().isNotEmpty
+          ? _loteVacunaController.text.trim()
+          : null,
+      fechaVencimientoVacuna:
+          _tipoEvento == TipoEvento.vacunacion ? _fechaVencimientoVacuna : null,
+      protocoloAnestesia:
+          _tipoEvento == TipoEvento.cirugia &&
+                  _protocoloAnestesiaController.text.trim().isNotEmpty
+              ? _protocoloAnestesiaController.text.trim()
+              : null,
+      productoDesparasitante:
+          _tipoEvento == TipoEvento.desparasitacion &&
+                  _productoDesparasitanteController.text.trim().isNotEmpty
+              ? _productoDesparasitanteController.text.trim()
+              : null,
     );
 
     final repository = ref.read(consultasRepositoryProvider);
@@ -187,6 +211,171 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Tooltip(
+                      message: 'Campo bloqueado en consultas finalizadas',
+                      child: DropdownButtonFormField<TipoEvento>(
+                        key: const Key('field_tipo_evento'),
+                        initialValue: _tipoEvento,
+                        decoration: const InputDecoration(
+                          labelText: 'Tipo de Evento',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: TipoEvento.consultaGeneral,
+                            child: Text('Consulta General'),
+                          ),
+                          DropdownMenuItem(
+                            value: TipoEvento.vacunacion,
+                            child: Text('Vacunación'),
+                          ),
+                          DropdownMenuItem(
+                            value: TipoEvento.cirugia,
+                            child: Text('Cirugía'),
+                          ),
+                          DropdownMenuItem(
+                            value: TipoEvento.desparasitacion,
+                            child: Text('Desparasitación'),
+                          ),
+                        ],
+                        onChanged: _isEditable('tipoEvento')
+                            ? (v) {
+                                if (v != null) {
+                                  setState(() {
+                                    _tipoEvento = v;
+                                    // Limpiar campos del tipo anterior para no
+                                    // persistir datos de otro tipo (REQ-021)
+                                    _loteVacunaController.clear();
+                                    _protocoloAnestesiaController.clear();
+                                    _productoDesparasitanteController.clear();
+                                    _fechaVencimientoVacuna = null;
+                                  });
+                                }
+                              }
+                            : null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: VeteSpacing.md),
+                  Container(
+                    key: const Key('tipo_evento_badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: VeteSpacing.md,
+                      vertical: VeteSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _tipoEvento.color(colors),
+                      borderRadius: BorderRadius.circular(VeteRadii.sm),
+                    ),
+                    child: Text(
+                      _tipoEvento.label,
+                      style: TextStyle(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_tipoEvento == TipoEvento.vacunacion) ...[
+                const SizedBox(height: VeteSpacing.lg),
+                Tooltip(
+                  message: 'Campo bloqueado en consultas finalizadas',
+                  child: TextFormField(
+                    key: const Key('field_lote_vacuna'),
+                    controller: _loteVacunaController,
+                    enabled: _isEditable('loteVacuna'),
+                    decoration: const InputDecoration(
+                      labelText: 'Lote de Vacuna',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v ?? '').length > 100 ? 'Máximo 100 caracteres' : null,
+                  ),
+                ),
+                const SizedBox(height: VeteSpacing.lg),
+                Tooltip(
+                  message: 'Campo bloqueado en consultas finalizadas',
+                  child: InkWell(
+                    key: const Key('field_fecha_vencimiento_vacuna'),
+                    onTap: _isEditable('fechaVencimientoVacuna')
+                        ? () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate:
+                                  _fechaVencimientoVacuna ?? DateTime.now(),
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null) {
+                              setState(() => _fechaVencimientoVacuna = picked);
+                            }
+                          }
+                        : null,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Fecha de Vencimiento de Vacuna (opcional)',
+                        border: const OutlineInputBorder(),
+                        enabled: _isEditable('fechaVencimientoVacuna'),
+                        suffixIcon: _fechaVencimientoVacuna != null &&
+                                _isEditable('fechaVencimientoVacuna')
+                            ? IconButton(
+                                key: const Key(
+                                    'btn_clear_fecha_vencimiento_vacuna'),
+                                icon: const Icon(Icons.clear),
+                                onPressed: () => setState(
+                                    () => _fechaVencimientoVacuna = null),
+                              )
+                            : null,
+                      ),
+                      child: Text(
+                        _fechaVencimientoVacuna != null
+                            ? _formatDate(_fechaVencimientoVacuna!)
+                            : 'Sin definir',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (_tipoEvento == TipoEvento.cirugia) ...[
+                const SizedBox(height: VeteSpacing.lg),
+                Tooltip(
+                  message: 'Campo bloqueado en consultas finalizadas',
+                  child: TextFormField(
+                    key: const Key('field_protocolo_anestesia'),
+                    controller: _protocoloAnestesiaController,
+                    enabled: _isEditable('protocoloAnestesia'),
+                    decoration: const InputDecoration(
+                      labelText: 'Protocolo de Anestesia',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
+                    validator: (v) =>
+                        (v ?? '').length > 500 ? 'Máximo 500 caracteres' : null,
+                  ),
+                ),
+              ],
+              if (_tipoEvento == TipoEvento.desparasitacion) ...[
+                const SizedBox(height: VeteSpacing.lg),
+                Tooltip(
+                  message: 'Campo bloqueado en consultas finalizadas',
+                  child: TextFormField(
+                    key: const Key('field_producto_desparasitante'),
+                    controller: _productoDesparasitanteController,
+                    enabled: _isEditable('productoDesparasitante'),
+                    decoration: const InputDecoration(
+                      labelText: 'Producto Desparasitante',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v ?? '').length > 200 ? 'Máximo 200 caracteres' : null,
+                  ),
+                ),
+              ],
+              const SizedBox(height: VeteSpacing.lg),
               TextFormField(
                 key: const Key('field_motivo'),
                 controller: _motivoController,
