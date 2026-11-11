@@ -9,6 +9,8 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/widgets/timeline_entry_card.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
 class HistoriaClinicaPage extends ConsumerWidget {
   final String mascotaId;
@@ -53,7 +55,7 @@ class HistoriaClinicaPage extends ConsumerWidget {
             data: (consultas) {
               return Column(
                 children: [
-                  _FiltrosBar(hc: hc, notifier: notifier),
+                  _FiltrosBar(hc: hc, notifier: notifier, mascotaId: mascotaId),
                   _PaginationBar(hc: hc, notifier: notifier),
                   Expanded(
                     child: hc.filteredConsultas.isEmpty
@@ -86,8 +88,13 @@ class HistoriaClinicaPage extends ConsumerWidget {
 class _FiltrosBar extends StatefulWidget {
   final HistoriaClinicaState hc;
   final HistoriaClinicaNotifier notifier;
+  final String mascotaId;
 
-  const _FiltrosBar({required this.hc, required this.notifier});
+  const _FiltrosBar({
+    required this.hc,
+    required this.notifier,
+    required this.mascotaId,
+  });
 
   @override
   State<_FiltrosBar> createState() => _FiltrosBarState();
@@ -173,6 +180,8 @@ class _FiltrosBarState extends State<_FiltrosBar> {
                   onChanged: (value) => notifier.updateFiltroTipoEvento(value),
                 ),
               ),
+              const SizedBox(width: VeteSpacing.sm),
+              _ExportPdfButton(mascotaId: widget.mascotaId),
               if (hc.hasActiveFilters) ...[
                 const SizedBox(width: VeteSpacing.sm),
                 IconButton(
@@ -227,6 +236,77 @@ class _FiltrosBarState extends State<_FiltrosBar> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Botón de exportación a PDF de la historia clínica visible (REQ-025).
+///
+/// Genera el PDF con los eventos filtrados del timeline y lo comparte vía
+/// `printing`. Ante cualquier falla muestra un snackbar de error sin
+/// alterar el estado de la pantalla (filtros, página y datos se conservan).
+class _ExportPdfButton extends ConsumerStatefulWidget {
+  final String mascotaId;
+
+  const _ExportPdfButton({required this.mascotaId});
+
+  @override
+  ConsumerState<_ExportPdfButton> createState() => _ExportPdfButtonState();
+}
+
+class _ExportPdfButtonState extends ConsumerState<_ExportPdfButton> {
+  bool _exporting = false;
+
+  Future<void> _exportar() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final mascota =
+          await ref.read(mascotaByIdProvider(widget.mascotaId).future);
+      if (mascota == null) {
+        throw StateError('No se encontró la mascota');
+      }
+      final propietario = await ref
+          .read(getPropietarioByIdProvider(mascota.propietarioId).future);
+
+      final hc = ref.read(historiaClinicaProvider(widget.mascotaId));
+      final service = ref.read(historiaClinicaPdfServiceProvider);
+      final bytes = await service.buildPdf(
+        mascota: mascota,
+        propietario: propietario,
+        eventos: hc.filteredConsultas,
+      );
+      await service.shareOrPrint(
+        bytes,
+        fileName: service.fileNameFor(mascota),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('snackbar_error_export_pdf'),
+            content: Text('Error al exportar el PDF: $e'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      key: const Key('btn_exportar_pdf'),
+      tooltip: 'Exportar PDF',
+      icon: _exporting
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.picture_as_pdf),
+      onPressed: _exportar,
     );
   }
 }

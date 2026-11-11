@@ -8,6 +8,7 @@ import 'package:veteproyecto/features/consultas/domain/models/attachment_file.da
 import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_repository.dart';
 import 'package:veteproyecto/features/consultas/infrastructure/persistence/consultas_dao.dart';
 import 'package:veteproyecto/features/consultas/infrastructure/repositories/consultas_repository_impl.dart';
+import 'package:veteproyecto/features/consultas/presentation/services/historia_clinica_pdf_service.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 
 /// Provider for ConsultasDao instance
@@ -77,3 +78,8 @@ final storageCheckProvider = FutureProvider.autoDispose
   final monitor = ref.watch(storageMonitorProvider);
   return monitor.canAddFiles(adjuntos);
 });
+
+/// Exportación de la historia clínica a PDF (REQ-025). Injectable para tests.
+final historiaClinicaPdfServiceProvider = Provider<HistoriaClinicaPdfService>(
+  (ref) => HistoriaClinicaPdfService(),
+);
