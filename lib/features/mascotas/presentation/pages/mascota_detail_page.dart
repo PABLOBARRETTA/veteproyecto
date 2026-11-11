@@ -190,7 +190,6 @@ class MascotaDetailPage extends ConsumerWidget {
                       ),
                       HistoriaClinicaPage(
                         mascotaId: mascota.id,
-                        mascotaNombre: mascota.nombre,
                       ),
                     ],
                   ),

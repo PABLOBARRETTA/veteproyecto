@@ -5,9 +5,9 @@ import 'package:veteproyecto/core/ui/widgets/vete_card.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 
-class TimelineEntryCard extends StatelessWidget {
-  final Consulta consulta;
+class TimelineEntryCard extends StatelessWidget {  final Consulta consulta;
   final VoidCallback onTap;
 
   const TimelineEntryCard({
@@ -63,7 +63,13 @@ class TimelineEntryCard extends StatelessWidget {
                   _formatDate(consulta.fechaConsulta),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                VeteChip(label: _chipLabel(), type: _chipType()),
+                Row(
+                  children: [
+                    _TipoEventoBadge(tipo: consulta.tipoEvento),
+                    const SizedBox(width: VeteSpacing.xs),
+                    VeteChip(label: _chipLabel(), type: _chipType()),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: VeteSpacing.sm),
@@ -97,6 +103,38 @@ class TimelineEntryCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Badge outline del tipo de evento clínico (REQ-021: el timeline muestra
+/// el tipo como badge coloreado).
+class _TipoEventoBadge extends StatelessWidget {
+  final TipoEvento tipo;
+
+  const _TipoEventoBadge({required this.tipo});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
+    final color = tipo.color(colors);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: VeteSpacing.sm,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(VeteRadii.sm),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        tipo.label,
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }

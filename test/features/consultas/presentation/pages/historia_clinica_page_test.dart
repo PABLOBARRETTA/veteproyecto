@@ -7,6 +7,7 @@ import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
@@ -34,6 +35,7 @@ Consulta _makeConsulta({
   required DateTime fecha,
   String motivo = 'Vacuna anual',
   String veterinario = 'Dr. Smith',
+  TipoEvento tipoEvento = TipoEvento.consultaGeneral,
 }) {
   return Consulta(
     id: id,
@@ -45,6 +47,7 @@ Consulta _makeConsulta({
     estado: estado,
     activa: true,
     fechaAlta: fecha,
+    tipoEvento: tipoEvento,
   );
 }
 
@@ -205,6 +208,163 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ConsultaDetailPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should paginate timeline and show visible range (REQ-023)',
+      (tester) async {
+        final consultas = List.generate(
+          45,
+          (i) => _makeConsulta(
+            id: '$i',
+            fecha: DateTime(2024, 1, 1).add(Duration(days: i)),
+            motivo: 'Evento $i',
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => consultas,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Página 1: rango visible y el más reciente arriba.
+        expect(find.textContaining('1-20 de 45'), findsOneWidget);
+        expect(find.text('Evento 44'), findsOneWidget);
+        expect(find.text('Evento 24'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('btn_pagina_siguiente')));
+        await tester.pumpAndSettle();
+
+        // Página 2: subconjunto y rango visible actualizados.
+        expect(find.textContaining('21-40 de 45'), findsOneWidget);
+        expect(find.text('Evento 24'), findsOneWidget);
+        expect(find.text('Evento 44'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('btn_pagina_anterior')));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('1-20 de 45'), findsOneWidget);
+        expect(find.text('Evento 44'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should combine tipo + veterinario filters (REQ-024)',
+      (tester) async {
+        final consultas = [
+          _makeConsulta(
+            id: 'a',
+            fecha: DateTime(2024, 5, 10),
+            motivo: 'Consulta Martínez',
+            veterinario: 'Dra. Martínez',
+            tipoEvento: TipoEvento.vacunacion,
+          ),
+          _makeConsulta(
+            id: 'b',
+            fecha: DateTime(2024, 5, 11),
+            motivo: 'Consulta García',
+            veterinario: 'Dr. García',
+            tipoEvento: TipoEvento.vacunacion,
+          ),
+          _makeConsulta(
+            id: 'c',
+            fecha: DateTime(2024, 5, 12),
+            motivo: 'Cirugía Martínez',
+            veterinario: 'Dra. Martínez',
+            tipoEvento: TipoEvento.cirugia,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => consultas,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Filtrar por tipo: solo vacunaciones.
+        await tester.tap(find.byKey(const Key('filtro_tipo_evento')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Vacunación').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Consulta Martínez'), findsOneWidget);
+        expect(find.text('Consulta García'), findsOneWidget);
+        expect(find.text('Cirugía Martínez'), findsNothing);
+
+        // Combinar con veterinario parcial case-insensitive.
+        await tester.enterText(
+          find.byKey(const Key('filtro_veterinario')),
+          'GARC',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Consulta García'), findsOneWidget);
+        expect(find.text('Consulta Martínez'), findsNothing);
+        expect(find.text('Cirugía Martínez'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should show empty state with clear filters button (REQ-024)',
+      (tester) async {
+        final consultas = [
+          _makeConsulta(id: '1', fecha: DateTime(2024, 5, 10), motivo: 'Uno'),
+          _makeConsulta(id: '2', fecha: DateTime(2024, 5, 11), motivo: 'Dos'),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => consultas,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const HistoriaClinicaPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('filtro_veterinario')),
+          'zzz sin coincidencias',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('No hay eventos'), findsOneWidget);
+        expect(
+          find.byKey(const Key('btn_limpiar_filtros')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('btn_limpiar_filtros')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Uno'), findsOneWidget);
+        expect(find.text('Dos'), findsOneWidget);
+        expect(find.textContaining('No hay eventos'), findsNothing);
       },
     );
   });

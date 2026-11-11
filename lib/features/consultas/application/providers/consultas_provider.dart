@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:veteproyecto/core/services/storage_monitor.dart';
 import 'package:veteproyecto/features/consultas/application/state/consulta_form_notifier.dart';
+import 'package:veteproyecto/features/consultas/application/state/historia_clinica_notifier.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_repository.dart';
@@ -53,6 +54,21 @@ final consultaDetailProvider =
 final consultaFormProvider = StateNotifierProvider.autoDispose
     .family<ConsultaFormNotifier, ConsultaFormState, String>(
   (ref, mascotaId) => ConsultaFormNotifier(mascotaId: mascotaId),
+);
+
+/// Historia clínica por mascota: paginación + filtros del timeline
+/// (REQ-023/024). La página sincroniza los datos observando
+/// [consultasByMascotaProvider] y empujándolos al notifier, que preserva
+/// filtros y ajusta la página al rango válido.
+final historiaClinicaProvider = StateNotifierProvider.autoDispose
+    .family<HistoriaClinicaNotifier, HistoriaClinicaState, String>(
+  (ref, mascotaId) {
+    final cached =
+        ref.read(consultasByMascotaProvider(mascotaId)).valueOrNull;
+    return HistoriaClinicaNotifier(
+      initialConsultas: cached ?? const <Consulta>[],
+    );
+  },
 );
 
 /// Provider that checks storage availability for a set of pending attachments
