@@ -68,6 +68,9 @@ class ConsultaCollection extends HiveObject {
   @HiveField(19)
   final String? productoDesparasitante;
 
+  @HiveField(20)
+  final DateTime? fechaVencimientoDesparasitacion;
+
   ConsultaCollection({
     required this.id,
     required this.mascotaId,
@@ -89,6 +92,7 @@ class ConsultaCollection extends HiveObject {
     this.fechaVencimientoVacuna,
     this.protocoloAnestesia,
     this.productoDesparasitante,
+    this.fechaVencimientoDesparasitacion,
   });
 
   /// Serializa a Map para JSON
@@ -114,6 +118,8 @@ class ConsultaCollection extends HiveObject {
       'fechaVencimientoVacuna': fechaVencimientoVacuna?.toIso8601String(),
       'protocoloAnestesia': protocoloAnestesia,
       'productoDesparasitante': productoDesparasitante,
+      'fechaVencimientoDesparasitacion':
+          fechaVencimientoDesparasitacion?.toIso8601String(),
     };
   }
 
@@ -132,7 +138,7 @@ class ConsultaCollection extends HiveObject {
       tratamiento: map['tratamiento'] as String?,
       observaciones: map['observaciones'] as String?,
       veterinario: map['veterinario'] as String,
-      proximaCita: map['proximaCita'] != null 
+      proximaCita: map['proximaCita'] != null
           ? DateTime.parse(map['proximaCita'] as String)
           : null,
       adjuntos: List<String>.from(map['adjuntos'] as List),
@@ -149,6 +155,10 @@ class ConsultaCollection extends HiveObject {
           : null,
       protocoloAnestesia: map['protocoloAnestesia'] as String?,
       productoDesparasitante: map['productoDesparasitante'] as String?,
+      fechaVencimientoDesparasitacion:
+          map['fechaVencimientoDesparasitacion'] != null
+              ? DateTime.parse(map['fechaVencimientoDesparasitacion'] as String)
+              : null,
     );
   }
 
@@ -159,7 +169,7 @@ class ConsultaCollection extends HiveObject {
   bool isFieldEditableInEstado(String fieldName, ConsultaEstado estado) {
     return estado.isFieldEditable(fieldName);
   }
-  
+
   /// Convert from domain entity to Hive collection
   factory ConsultaCollection.fromEntity(Consulta entity) {
     return ConsultaCollection(
@@ -183,9 +193,10 @@ class ConsultaCollection extends HiveObject {
       fechaVencimientoVacuna: entity.fechaVencimientoVacuna,
       protocoloAnestesia: entity.protocoloAnestesia,
       productoDesparasitante: entity.productoDesparasitante,
+      fechaVencimientoDesparasitacion: entity.fechaVencimientoDesparasitacion,
     );
   }
-  
+
   /// Convert from Hive collection to domain entity
   Consulta toEntity() {
     return Consulta(
@@ -209,7 +220,7 @@ class ConsultaCollection extends HiveObject {
       fechaVencimientoVacuna: fechaVencimientoVacuna,
       protocoloAnestesia: protocoloAnestesia,
       productoDesparasitante: productoDesparasitante,
+      fechaVencimientoDesparasitacion: fechaVencimientoDesparasitacion,
     );
   }
 }
-

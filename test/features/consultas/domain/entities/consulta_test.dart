@@ -79,7 +79,8 @@ void main() {
 
       // Assert
       expect(consulta.id, isNotEmpty);
-      expect(consulta.id.length, 36); // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+      expect(consulta.id.length,
+          36); // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
       expect(consulta.id.contains('-'), isTrue);
       expect(consulta.activa, isTrue);
       expect(consulta.estado, ConsultaEstado.pendiente);
@@ -87,7 +88,8 @@ void main() {
       expect(consulta.fechaAlta, isNotNull);
     });
 
-    test('should throw ArgumentError when motivo is less than 3 characters', () {
+    test('should throw ArgumentError when motivo is less than 3 characters',
+        () {
       // Arrange & Act & Assert
       expect(
         () => Consulta(
@@ -109,7 +111,9 @@ void main() {
       );
     });
 
-    test('should throw ArgumentError when veterinario is less than 2 characters', () {
+    test(
+        'should throw ArgumentError when veterinario is less than 2 characters',
+        () {
       // Arrange & Act & Assert
       expect(
         () => Consulta(
@@ -154,6 +158,41 @@ void main() {
           contains('La fecha de consulta no puede ser futura'),
         )),
       );
+    });
+  });
+
+  group('Consulta fechaVencimientoDesparasitacion (REQ-011)', () {
+    final base = Consulta(
+      id: 'desparasitacion-id',
+      mascotaId: 'mascota-456',
+      fechaConsulta: DateTime(2026, 8, 5),
+      motivo: 'Desparasitación',
+      veterinario: 'Dr. García',
+      adjuntos: const [],
+      estado: ConsultaEstado.pendiente,
+      activa: true,
+      fechaAlta: DateTime(2026, 8, 5),
+      fechaVencimientoDesparasitacion: DateTime(2027, 2, 10),
+    );
+
+    test('should preserve fecha when copyWith does not mention it', () {
+      final copy = base.copyWith(motivo: 'Control');
+
+      expect(copy.fechaVencimientoDesparasitacion, DateTime(2027, 2, 10));
+    });
+
+    test('should replace fecha with copyWith', () {
+      final copy = base.copyWith(
+        fechaVencimientoDesparasitacion: DateTime(2027, 3, 1),
+      );
+
+      expect(copy.fechaVencimientoDesparasitacion, DateTime(2027, 3, 1));
+    });
+
+    test('should clear fecha with clear flag', () {
+      final copy = base.copyWith(clearFechaVencimientoDesparasitacion: true);
+
+      expect(copy.fechaVencimientoDesparasitacion, isNull);
     });
   });
 }

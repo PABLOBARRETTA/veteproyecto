@@ -2,7 +2,7 @@
 
 **Change**: `gestion-turnos-v2`
 **Mode**: Standard (sin Strict TDD: no hay `strict_tdd` configurado)
-**Slices aplicadas**: PR 1 — Phase 1 (Dominio) · PR 2 — Phase 2 (Persistencia y providers)
+**Slices aplicadas**: PR 1 — Phase 1 (Dominio) · PR 2 — Phase 2 (Persistencia y providers) · PR 3 — Phase 3 (Desparasitación)
 **Fecha**: 2026-11-11 / 2026-11-12
 
 ## Completed Tasks
@@ -18,6 +18,11 @@
 - [x] 2.3 `RecordatoriosRepositoryImpl` con defaults 48 h / 30 días e ignorado de config inválida.
 - [x] 2.4 `recordatorios_provider.dart` con `alertasProvider`, `badgeCountProvider`, `configuracionProvider` e `invalidateRecordatorios`.
 - [x] 2.5 Tests de DAO, repositorio y provider sobre cajas Hive temporales.
+- [x] 3.2 `@HiveField(20)` + `toMap/fromMap/fromEntity/toEntity` tolerante a legacy en `ConsultaCollection`.
+- [x] 3.3 `fechaVencimientoDesparasitacion` preservada en la reconstrucción de `ConsultasDao.softDelete`.
+- [x] 3.4 `ConsultaFormNotifier`: campo + set/clear + limpieza al cambiar tipo y bloqueo si `finalizada`.
+- [x] 3.5 Date picker de refuerzo y validación `> fechaConsulta` (solo `desparasitacion`).
+- [x] 3.6 Tests de alta, validación, cambio de tipo y `fromMap` legacy (REQ-011).
 
 ## Files Changed
 
@@ -47,12 +52,25 @@
 | `test/features/recordatorios/infrastructure/persistence/recordatorios_dao_test.dart` | Created | Config, defaults parciales y log anti-duplicado. |
 | `test/features/recordatorios/infrastructure/repositories/recordatorios_repository_impl_test.dart` | Created | Defaults, config inválida conserva anterior y log. |
 | `test/features/recordatorios/application/providers/recordatorios_provider_test.dart` | Created | Ventanas, badge, vacunación, invalidación y marcado como enviada. |
+| `lib/features/consultas/data/models/consulta_collection.dart` | Modified | `@HiveField(20)`, `toMap/fromMap` tolerante a legacy y mapeo entity↔collection. |
+| `lib/features/consultas/data/models/consulta_collection.g.dart` | Modified | Adapter lee/escribe el campo 20 (21 campos). |
+| `lib/features/consultas/infrastructure/persistence/consultas_dao.dart` | Modified | `softDelete` preserva `fechaVencimientoDesparasitacion`. |
+| `lib/features/consultas/domain/extensions/consulta_status_x.dart` | Modified | Campo bloqueado cuando `estado = finalizada`. |
+| `lib/features/consultas/application/state/consulta_form_notifier.dart` | Modified | Estado + set/clear, limpieza real al cambiar tipo y bloqueo si finalizada. |
+| `lib/features/consultas/presentation/pages/consulta_form_page.dart` | Modified | Date picker de refuerzo, validación `> fechaConsulta` y persistencia por tipo. |
+| `test/features/consultas/data/models/consulta_collection_test.dart` | Modified | Serialización, `fromMap` legacy y roundtrip entity (REQ-011). |
+| `test/features/consultas/domain/entities/consulta_test.dart` | Modified | `copyWith` con preservación y clear flag. |
+| `test/features/consultas/application/state/consulta_form_notifier_test.dart` | Modified | Set/clear, limpieza por tipo y bloqueo finalizada. |
+| `test/features/consultas/infrastructure/persistence/consultas_dao_test.dart` | Modified | `softDelete` conserva el refuerzo. |
+| `test/features/consultas/presentation/pages/consulta_form_page_test.dart` | Modified | Visibilidad, alta, validación y cambio de tipo (REQ-011). |
 
 ## Verification
 
 - `flutter analyze lib/features/recordatorios lib/core/database/isar_database.dart test/features/recordatorios` → sin issues nuevos; persiste el `avoid_print` preexistente de `isar_database.dart:25`.
 - `flutter test test/features/recordatorios` → 70 tests, todos en verde.
 - `flutter test test/features/consultas/domain/entities/consulta_test.dart test/features/consultas/data/models/consulta_collection_test.dart` → 16 tests, sin regresiones.
+- `flutter analyze lib/features/consultas test/features/consultas` → sin issues.
+- `flutter test test/features/consultas test/features/recordatorios` → 180 tests, todos en verde (incluye 61 del alcance directo de PR 3).
 
 ## Deviations from Design
 
@@ -68,18 +86,17 @@
 
 ## Remaining Tasks
 
-- [ ] Phase 3: 3.2–3.6 (serialización, DAO, formulario, tests) — PR 3.
 - [ ] Phase 4: bandeja, configuración, rutas y badge (PR 4).
 - [ ] Phase 5: integración en detalle de turno, `url_launcher` y verificación global (PR 5).
 
 ## Workload / PR Boundary
 
-- Mode: chained PR slice (PR 2 de 5).
-- Current work unit: persistencia de recordatorios + providers de cálculo/badge/config + tests.
-- Boundary: empieza en la caja `recordatorios` y termina en los providers; no incluye serialización de desparasitación, UI ni `url_launcher`.
-- Estimated review budget impact: ~380 líneas netas (persistencia + providers + tests), dentro del slice previsto.
+- Mode: chained PR slice (PR 3 de 5).
+- Current work unit: REQ-011 de punta a punta (collection/adapter, DAO, notifier, formulario, soft-lock y tests).
+- Boundary: empieza en `ConsultaCollection` y termina en `ConsultaFormPage`; no incluye bandeja, rutas, badge ni `url_launcher`.
+- Estimated review budget impact: ~250 líneas netas (persistencia + formulario + tests), dentro del slice previsto.
 - Chain strategy: `pending` en `05-tasks.md`; este slice no crea ramas ni PR.
 
 ## Status
 
-11/26 tasks complete (Phase 1 completa + 3.1 adelantado + Phase 2 completa). Listo para PR 3 o para verificación del slice.
+16/26 tasks complete (Phase 1 + Phase 2 + Phase 3). Listo para PR 4 o para verificación del slice.

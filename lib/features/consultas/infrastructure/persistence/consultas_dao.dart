@@ -3,22 +3,22 @@ import 'package:hive/hive.dart';
 import '../../data/models/consulta_collection.dart';
 
 /// DAO for Consultas persistence using Hive
-/// 
+///
 /// Provides CRUD operations for ConsultaCollection with:
 /// - Filtering by mascotaId (active consultas only)
 /// - Soft delete (sets activa=false)
 /// - Sorting by fechaConsulta DESC
 class ConsultasDao {
   final Box<Map> _box;
-  
+
   ConsultasDao(this._box);
-  
+
   /// Create a new consulta
   Future<void> create(ConsultaCollection consulta) async {
     final map = consulta.toMap();
     await _box.put(consulta.id, map);
   }
-  
+
   /// Get consulta by ID
   /// Returns null if not found
   ConsultaCollection? getById(String id) {
@@ -26,29 +26,29 @@ class ConsultasDao {
     if (map == null) return null;
     return ConsultaCollection.fromMap(Map<String, dynamic>.from(map));
   }
-  
+
   /// Get all active consultas for a specific mascota
   /// Filters by activa==true and mascotaId
   /// Sorted by fechaConsulta DESC (most recent first)
   List<ConsultaCollection> getByMascotaId(String mascotaId) {
     return _box.values
-      .map((e) => ConsultaCollection.fromMap(Map<String, dynamic>.from(e)))
-      .where((c) => c.mascotaId == mascotaId && c.activa == true)
-      .toList()
+        .map((e) => ConsultaCollection.fromMap(Map<String, dynamic>.from(e)))
+        .where((c) => c.mascotaId == mascotaId && c.activa == true)
+        .toList()
       ..sort((a, b) => b.fechaConsulta.compareTo(a.fechaConsulta)); // DESC
   }
-  
+
   /// Update existing consulta
   Future<void> update(ConsultaCollection consulta) async {
     final map = consulta.toMap();
     await _box.put(consulta.id, map);
   }
-  
+
   /// Soft delete: sets activa=false and fechaBaja=now
   Future<void> softDelete(String id) async {
     final consulta = getById(id);
     if (consulta == null) return;
-    
+
     // Create updated instance with activa=false and fechaBaja=now
     final updated = ConsultaCollection(
       id: consulta.id,
@@ -71,17 +71,18 @@ class ConsultasDao {
       fechaVencimientoVacuna: consulta.fechaVencimientoVacuna,
       protocoloAnestesia: consulta.protocoloAnestesia,
       productoDesparasitante: consulta.productoDesparasitante,
+      fechaVencimientoDesparasitacion: consulta.fechaVencimientoDesparasitacion,
     );
-    
+
     await update(updated);
   }
-  
+
   /// Get all active consultas
   /// Used by StorageMonitor to calculate storage size
   List<ConsultaCollection> getAllActivas() {
     return _box.values
-      .map((e) => ConsultaCollection.fromMap(Map<String, dynamic>.from(e)))
-      .where((c) => c.activa == true)
-      .toList();
+        .map((e) => ConsultaCollection.fromMap(Map<String, dynamic>.from(e)))
+        .where((c) => c.activa == true)
+        .toList();
   }
 }

@@ -9,7 +9,6 @@ void main() {
   final validFechaAlta = DateTime(2026, 8, 5, 9, 0);
 
   group('ConsultaCollection Hive Model', () {
-
     test('should serialize to Map correctly', () {
       // Arrange
       final collection = ConsultaCollection(
@@ -105,7 +104,9 @@ void main() {
       expect(roundtripMap['activa'], originalMap['activa']);
     });
 
-    test('should block editing diagnostico when estado is finalizada (soft-lock)', () {
+    test(
+        'should block editing diagnostico when estado is finalizada (soft-lock)',
+        () {
       // Arrange
       final collection = ConsultaCollection(
         id: 'test-id',
@@ -122,25 +123,30 @@ void main() {
 
       // Act & Assert
       expect(
-        collection.isFieldEditableInEstado('diagnostico', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'diagnostico', ConsultaEstado.finalizada),
         isFalse,
         reason: 'Diagnostico NO debe ser editable cuando estado=finalizada',
       );
 
       expect(
-        collection.isFieldEditableInEstado('tratamiento', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'tratamiento', ConsultaEstado.finalizada),
         isFalse,
         reason: 'Tratamiento NO debe ser editable cuando estado=finalizada',
       );
 
       expect(
-        collection.isFieldEditableInEstado('sintomas', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'sintomas', ConsultaEstado.finalizada),
         isFalse,
         reason: 'Sintomas NO debe ser editable cuando estado=finalizada',
       );
     });
 
-    test('should allow editing observaciones when estado is finalizada (soft-lock)', () {
+    test(
+        'should allow editing observaciones when estado is finalizada (soft-lock)',
+        () {
       // Arrange
       final collection = ConsultaCollection(
         id: 'test-id',
@@ -157,13 +163,16 @@ void main() {
 
       // Act & Assert
       expect(
-        collection.isFieldEditableInEstado('observaciones', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'observaciones', ConsultaEstado.finalizada),
         isTrue,
         reason: 'Observaciones SÍ debe ser editable cuando estado=finalizada',
       );
     });
 
-    test('should allow editing proximaCita when estado is finalizada (soft-lock)', () {
+    test(
+        'should allow editing proximaCita when estado is finalizada (soft-lock)',
+        () {
       // Arrange
       final collection = ConsultaCollection(
         id: 'test-id',
@@ -179,7 +188,8 @@ void main() {
 
       // Act & Assert
       expect(
-        collection.isFieldEditableInEstado('proximaCita', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'proximaCita', ConsultaEstado.finalizada),
         isTrue,
         reason: 'ProximaCita SÍ debe ser editable cuando estado=finalizada',
       );
@@ -187,14 +197,14 @@ void main() {
       expect(
         collection.isFieldEditableInEstado('motivo', ConsultaEstado.finalizada),
         isTrue,
-        reason: 'Motivo SÍ debe ser editable cuando estado=finalizada (para corregir typos)',
+        reason:
+            'Motivo SÍ debe ser editable cuando estado=finalizada (para corregir typos)',
       );
     });
   });
 
   group('Retrocompatibilidad tipoEvento (REQ-022)', () {
-    test(
-        'should deserialize legacy Map without tipoEvento as consultaGeneral',
+    test('should deserialize legacy Map without tipoEvento as consultaGeneral',
         () {
       // Arrange — registro persistido antes de historia-clinica-v2
       final legacyMap = {
@@ -270,6 +280,82 @@ void main() {
     });
   });
 
+  group('Desparasitación (REQ-011)', () {
+    final fechaRefuerzo = DateTime(2027, 2, 10);
+
+    test('should serialize and deserialize fechaVencimientoDesparasitacion',
+        () {
+      final collection = ConsultaCollection(
+        id: 'desparasitacion-id',
+        mascotaId: 'mascota-456',
+        fechaConsulta: validFechaConsulta,
+        motivo: 'Desparasitación',
+        veterinario: 'Dr. García',
+        tipoEvento: 'desparasitacion',
+        productoDesparasitante: 'Antipulgas',
+        fechaVencimientoDesparasitacion: fechaRefuerzo,
+        adjuntos: const [],
+        estado: 'pendiente',
+        activa: true,
+        fechaAlta: validFechaAlta,
+      );
+
+      final map = collection.toMap();
+      final restored = ConsultaCollection.fromMap(map);
+
+      expect(map['fechaVencimientoDesparasitacion'],
+          fechaRefuerzo.toIso8601String());
+      expect(restored.fechaVencimientoDesparasitacion, fechaRefuerzo);
+      expect(
+          restored.toEntity().fechaVencimientoDesparasitacion, fechaRefuerzo);
+    });
+
+    test('should load legacy record without field as null (no data loss)', () {
+      final legacyMap = {
+        'id': 'legacy-desparasitacion',
+        'mascotaId': 'mascota-456',
+        'fechaConsulta': validFechaConsulta.toIso8601String(),
+        'motivo': 'Desparasitación',
+        'veterinario': 'Dr. García',
+        'adjuntos': <String>[],
+        'estado': 'pendiente',
+        'activa': true,
+        'fechaAlta': validFechaAlta.toIso8601String(),
+        'fechaBaja': null,
+        'tipoEvento': 'desparasitacion',
+        'productoDesparasitante': 'Antipulgas',
+      };
+
+      final collection = ConsultaCollection.fromMap(legacyMap);
+
+      expect(collection.fechaVencimientoDesparasitacion, isNull);
+      expect(collection.productoDesparasitante, 'Antipulgas');
+      expect(collection.toEntity().fechaVencimientoDesparasitacion, isNull);
+    });
+
+    test('should roundtrip entity with fechaVencimientoDesparasitacion', () {
+      final entity = Consulta(
+        id: 'roundtrip-desparasitacion',
+        mascotaId: 'mascota-456',
+        fechaConsulta: validFechaConsulta,
+        motivo: 'Desparasitación',
+        veterinario: 'Dr. García',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: validFechaAlta,
+        tipoEvento: TipoEvento.desparasitacion,
+        productoDesparasitante: 'Antipulgas',
+        fechaVencimientoDesparasitacion: fechaRefuerzo,
+      );
+
+      final restored = ConsultaCollection.fromEntity(entity).toEntity();
+
+      expect(restored.tipoEvento, TipoEvento.desparasitacion);
+      expect(restored.fechaVencimientoDesparasitacion, fechaRefuerzo);
+    });
+  });
+
   group('Soft-lock tipoEvento (REQ-021/REQ-026)', () {
     test(
         'should block tipoEvento and conditional clinical fields when finalizada',
@@ -290,14 +376,16 @@ void main() {
 
       // Act & Assert — tipo bloqueado como el soft-lock existente (REQ-021 Esc.3)
       expect(
-        collection.isFieldEditableInEstado('tipoEvento', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'tipoEvento', ConsultaEstado.finalizada),
         isFalse,
         reason: 'TipoEvento NO debe ser editable cuando estado=finalizada',
       );
 
       // Campos clínicos condicionales también bloqueados
       expect(
-        collection.isFieldEditableInEstado('loteVacuna', ConsultaEstado.finalizada),
+        collection.isFieldEditableInEstado(
+            'loteVacuna', ConsultaEstado.finalizada),
         isFalse,
       );
       expect(
@@ -315,10 +403,16 @@ void main() {
             'productoDesparasitante', ConsultaEstado.finalizada),
         isFalse,
       );
+      expect(
+        collection.isFieldEditableInEstado(
+            'fechaVencimientoDesparasitacion', ConsultaEstado.finalizada),
+        isFalse,
+      );
 
       // Comportamiento preservado en estados no finalizados (REQ-026)
       expect(
-        collection.isFieldEditableInEstado('tipoEvento', ConsultaEstado.pendiente),
+        collection.isFieldEditableInEstado(
+            'tipoEvento', ConsultaEstado.pendiente),
         isTrue,
       );
     });

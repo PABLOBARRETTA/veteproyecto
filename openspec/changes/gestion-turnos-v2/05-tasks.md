@@ -43,11 +43,11 @@ Chain strategy: pending
 ## Phase 3: Desparasitación (PR 3)
 
 - [x] 3.1 Agregar `fechaVencimientoDesparasitacion` nullable + `copyWith` con clear flag en `consulta.dart`. (Adelantado en PR 1: dependencia de compilación de `CalcularAlertasUseCase`.)
-- [ ] 3.2 Agregar `@HiveField(20)` y serialización tolerante a legacy en `consulta_collection.dart`.
-- [ ] 3.3 Incluir el campo en la reconstrucción de `softDelete` en `consultas_dao.dart`.
-- [ ] 3.4 Actualizar `consulta_form_notifier.dart` (set/clear por tipo) y bloquear si `finalizada`.
-- [ ] 3.5 Date picker y validación `> fechaConsulta` en `consulta_form_page.dart` (solo `desparasitacion`).
-- [ ] 3.6 Tests: alta, validación, tipo distinto y `fromMap` legacy (REQ-011).
+- [x] 3.2 Agregar `@HiveField(20)` y serialización tolerante a legacy en `consulta_collection.dart`.
+- [x] 3.3 Incluir el campo en la reconstrucción de `softDelete` en `consultas_dao.dart`.
+- [x] 3.4 Actualizar `consulta_form_notifier.dart` (set/clear por tipo) y bloquear si `finalizada`.
+- [x] 3.5 Date picker y validación `> fechaConsulta` en `consulta_form_page.dart` (solo `desparasitacion`).
+- [x] 3.6 Tests: alta, validación, tipo distinto y `fromMap` legacy (REQ-011).
 
 ## Phase 4: Bandeja (PR 4)
 

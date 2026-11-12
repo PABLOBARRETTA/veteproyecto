@@ -27,6 +27,7 @@ extension ConsultaStatusX on ConsultaEstado {
     'fechaVencimientoVacuna',
     'protocoloAnestesia',
     'productoDesparasitante',
+    'fechaVencimientoDesparasitacion',
   };
 
   /// Retorna true si el campo es editable en este estado.

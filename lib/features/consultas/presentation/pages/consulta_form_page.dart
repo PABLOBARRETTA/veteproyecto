@@ -45,6 +45,8 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   late DateTime _fechaConsulta;
   DateTime? _proximaCita;
   DateTime? _fechaVencimientoVacuna;
+  DateTime? _fechaVencimientoDesparasitacion;
+  String? _fechaVencimientoDesparasitacionError;
   List<AttachmentFile> _adjuntos = [];
 
   /// Delega en la matriz única del dominio (REQ-026): UI y persistencia
@@ -82,6 +84,7 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _fechaConsulta = c?.fechaConsulta ?? DateTime.now();
     _proximaCita = c?.proximaCita;
     _fechaVencimientoVacuna = c?.fechaVencimientoVacuna;
+    _fechaVencimientoDesparasitacion = c?.fechaVencimientoDesparasitacion;
     _adjuntos = [];
   }
 
@@ -99,8 +102,23 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     super.dispose();
   }
 
+  String? _validarFechaVencimientoDesparasitacion() {
+    if (_tipoEvento != TipoEvento.desparasitacion) return null;
+    final fecha = _fechaVencimientoDesparasitacion;
+    if (fecha == null) return null;
+    return fecha.isAfter(_fechaConsulta)
+        ? null
+        : 'Debe ser posterior a la fecha de consulta';
+  }
+
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final refuerzoError = _validarFechaVencimientoDesparasitacion();
+    if (refuerzoError != null) {
+      setState(() => _fechaVencimientoDesparasitacionError = refuerzoError);
+      return;
+    }
 
     // Safety gate 1: per-file PDF size limit (2MB) — defense in depth,
     // mirrors the check already done at pick-time inside VeteFilePicker.
@@ -163,16 +181,17 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
           : null,
       fechaVencimientoVacuna:
           _tipoEvento == TipoEvento.vacunacion ? _fechaVencimientoVacuna : null,
-      protocoloAnestesia:
-          _tipoEvento == TipoEvento.cirugia &&
-                  _protocoloAnestesiaController.text.trim().isNotEmpty
-              ? _protocoloAnestesiaController.text.trim()
-              : null,
-      productoDesparasitante:
-          _tipoEvento == TipoEvento.desparasitacion &&
-                  _productoDesparasitanteController.text.trim().isNotEmpty
-              ? _productoDesparasitanteController.text.trim()
-              : null,
+      protocoloAnestesia: _tipoEvento == TipoEvento.cirugia &&
+              _protocoloAnestesiaController.text.trim().isNotEmpty
+          ? _protocoloAnestesiaController.text.trim()
+          : null,
+      productoDesparasitante: _tipoEvento == TipoEvento.desparasitacion &&
+              _productoDesparasitanteController.text.trim().isNotEmpty
+          ? _productoDesparasitanteController.text.trim()
+          : null,
+      fechaVencimientoDesparasitacion: _tipoEvento == TipoEvento.desparasitacion
+          ? _fechaVencimientoDesparasitacion
+          : null,
     );
 
     final repository = ref.read(consultasRepositoryProvider);
@@ -252,6 +271,9 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                                     _protocoloAnestesiaController.clear();
                                     _productoDesparasitanteController.clear();
                                     _fechaVencimientoVacuna = null;
+                                    _fechaVencimientoDesparasitacion = null;
+                                    _fechaVencimientoDesparasitacionError =
+                                        null;
                                   });
                                 }
                               }
@@ -374,6 +396,63 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                         (v ?? '').length > 200 ? 'Máximo 200 caracteres' : null,
                   ),
                 ),
+                const SizedBox(height: VeteSpacing.lg),
+                Tooltip(
+                  message: 'Campo bloqueado en consultas finalizadas',
+                  child: InkWell(
+                    key: const Key('field_fecha_vencimiento_desparasitacion'),
+                    onTap: _isEditable('fechaVencimientoDesparasitacion')
+                        ? () async {
+                            final firstDate =
+                                _fechaConsulta.add(const Duration(days: 1));
+                            final initialDate =
+                                _fechaVencimientoDesparasitacion != null &&
+                                        _fechaVencimientoDesparasitacion!
+                                            .isAfter(_fechaConsulta)
+                                    ? _fechaVencimientoDesparasitacion!
+                                    : firstDate;
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: initialDate,
+                              firstDate: firstDate,
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null) {
+                              setState(() {
+                                _fechaVencimientoDesparasitacion = picked;
+                                _fechaVencimientoDesparasitacionError = null;
+                              });
+                            }
+                          }
+                        : null,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText:
+                            'Fecha de Vencimiento de Desparasitación (opcional)',
+                        border: const OutlineInputBorder(),
+                        enabled: _isEditable('fechaVencimientoDesparasitacion'),
+                        errorText: _fechaVencimientoDesparasitacionError,
+                        suffixIcon: _fechaVencimientoDesparasitacion != null &&
+                                _isEditable('fechaVencimientoDesparasitacion')
+                            ? IconButton(
+                                key: const Key(
+                                    'btn_clear_fecha_vencimiento_desparasitacion'),
+                                icon: const Icon(Icons.clear),
+                                onPressed: () => setState(() {
+                                  _fechaVencimientoDesparasitacion = null;
+                                  _fechaVencimientoDesparasitacionError = null;
+                                }),
+                              )
+                            : null,
+                      ),
+                      child: Text(
+                        _fechaVencimientoDesparasitacion != null
+                            ? _formatDate(_fechaVencimientoDesparasitacion!)
+                            : 'Sin definir',
+                      ),
+                    ),
+                  ),
+                ),
               ],
               const SizedBox(height: VeteSpacing.lg),
               TextFormField(
@@ -405,7 +484,17 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                             lastDate: DateTime.now(),
                           );
                           if (picked != null) {
-                            setState(() => _fechaConsulta = picked);
+                            setState(() {
+                              _fechaConsulta = picked;
+                              if (_fechaVencimientoDesparasitacion != null &&
+                                  !_fechaVencimientoDesparasitacion!
+                                      .isAfter(picked)) {
+                                _fechaVencimientoDesparasitacionError =
+                                    'Debe ser posterior a la fecha de consulta';
+                              } else {
+                                _fechaVencimientoDesparasitacionError = null;
+                              }
+                            });
                           }
                         }
                       : null,
@@ -521,14 +610,15 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                     labelText: 'Próxima Cita (opcional)',
                     border: const OutlineInputBorder(),
                     enabled: _isEditable('proximaCita'),
-                    suffixIcon: _proximaCita != null && _isEditable('proximaCita')
-                        ? IconButton(
-                            key: const Key('btn_clear_proxima_cita'),
-                            icon: const Icon(Icons.clear),
-                            onPressed: () =>
-                                setState(() => _proximaCita = null),
-                          )
-                        : null,
+                    suffixIcon:
+                        _proximaCita != null && _isEditable('proximaCita')
+                            ? IconButton(
+                                key: const Key('btn_clear_proxima_cita'),
+                                icon: const Icon(Icons.clear),
+                                onPressed: () =>
+                                    setState(() => _proximaCita = null),
+                              )
+                            : null,
                   ),
                   child: Text(
                     _proximaCita != null

@@ -184,8 +184,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Control anual');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'A');
+      await tester.enterText(find.byKey(const Key('field_veterinario')), 'A');
       await _tapGuardar(tester);
       expect(find.text('Mínimo 2 caracteres'), findsOneWidget);
     });
@@ -243,8 +242,8 @@ void main() {
           .widget<TextFormField>(find.byKey(const Key('field_diagnostico')));
       final tratamientoField = tester
           .widget<TextFormField>(find.byKey(const Key('field_tratamiento')));
-      final sintomasField = tester
-          .widget<TextFormField>(find.byKey(const Key('field_sintomas')));
+      final sintomasField =
+          tester.widget<TextFormField>(find.byKey(const Key('field_sintomas')));
       final veterinarioField = tester
           .widget<TextFormField>(find.byKey(const Key('field_veterinario')));
 
@@ -259,8 +258,8 @@ void main() {
       await tester.pumpWidget(_buildPage(existing: finalizada()));
       await tester.pumpAndSettle();
 
-      final observacionesField = tester.widget<TextFormField>(
-          find.byKey(const Key('field_observaciones')));
+      final observacionesField = tester
+          .widget<TextFormField>(find.byKey(const Key('field_observaciones')));
       expect(observacionesField.enabled, isTrue);
 
       final motivoField =
@@ -287,13 +286,14 @@ void main() {
       expect(filePicker.enabled, isFalse);
     });
 
-    testWidgets('should show fechaConsulta field disabled when estado=finalizada',
+    testWidgets(
+        'should show fechaConsulta field disabled when estado=finalizada',
         (tester) async {
       await tester.pumpWidget(_buildPage(existing: finalizada()));
       await tester.pumpAndSettle();
 
-      final field = tester
-          .widget<InkWell>(find.byKey(const Key('field_fecha_consulta')));
+      final field =
+          tester.widget<InkWell>(find.byKey(const Key('field_fecha_consulta')));
       expect(field.onTap, isNull);
     });
 
@@ -302,8 +302,8 @@ void main() {
       await tester.pumpWidget(_buildPage(existing: finalizada()));
       await tester.pumpAndSettle();
 
-      final field = tester
-          .widget<InkWell>(find.byKey(const Key('field_proxima_cita')));
+      final field =
+          tester.widget<InkWell>(find.byKey(const Key('field_proxima_cita')));
       expect(field.onTap, isNotNull);
     });
   });
@@ -403,10 +403,9 @@ void main() {
       expect(find.byKey(const Key('field_lote_vacuna')), findsNothing);
       expect(find.byKey(const Key('field_fecha_vencimiento_vacuna')),
           findsNothing);
+      expect(find.byKey(const Key('field_protocolo_anestesia')), findsNothing);
       expect(
-          find.byKey(const Key('field_protocolo_anestesia')), findsNothing);
-      expect(find.byKey(const Key('field_producto_desparasitante')),
-          findsNothing);
+          find.byKey(const Key('field_producto_desparasitante')), findsNothing);
 
       await selectTipo(tester, 'Vacunación');
       expect(find.byKey(const Key('field_lote_vacuna')), findsOneWidget);
@@ -427,14 +426,18 @@ void main() {
 
       // Al volver a vacunación el lote del tipo anterior quedó limpio
       await selectTipo(tester, 'Vacunación');
-      expect(tester.widget<TextFormField>(
-              find.byKey(const Key('field_lote_vacuna'))).controller!.text,
+      expect(
+          tester
+              .widget<TextFormField>(find.byKey(const Key('field_lote_vacuna')))
+              .controller!
+              .text,
           isEmpty);
     });
   });
 
   group('ConsultaFormPage date pickers', () {
-    testWidgets('should update fechaConsulta when date picker selection changes',
+    testWidgets(
+        'should update fechaConsulta when date picker selection changes',
         (tester) async {
       final existing = Consulta(
         id: 'consulta-1',
@@ -496,6 +499,141 @@ void main() {
     });
   });
 
+  group('ConsultaFormPage desparasitación (REQ-011)', () {
+    Future<void> selectTipo(WidgetTester tester, String label) async {
+      await tester.tap(find.byKey(const Key('field_tipo_evento')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Map<String, dynamic> savedByMotivo(String motivo) {
+      final box = Hive.box<Map>('consultas');
+      return box.values
+          .map((e) => Map<String, dynamic>.from(e))
+          .firstWhere((m) => m['motivo'] == motivo);
+    }
+
+    Consulta desparasitacion({
+      String id = 'consulta-desparasitacion',
+      String motivo = 'Desparasitación anual',
+      required DateTime fechaConsulta,
+      DateTime? fechaVencimientoDesparasitacion,
+    }) {
+      return Consulta(
+        id: id,
+        mascotaId: 'mascota-1',
+        fechaConsulta: fechaConsulta,
+        motivo: motivo,
+        veterinario: 'Dr. López',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+        tipoEvento: TipoEvento.desparasitacion,
+        productoDesparasitante: 'Antipulgas',
+        fechaVencimientoDesparasitacion: fechaVencimientoDesparasitacion,
+      );
+    }
+
+    testWidgets('should show refuerzo field only for desparasitacion',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('field_fecha_vencimiento_desparasitacion')),
+          findsNothing);
+
+      await selectTipo(tester, 'Desparasitación');
+      expect(find.byKey(const Key('field_fecha_vencimiento_desparasitacion')),
+          findsOneWidget);
+    });
+
+    testWidgets('should persist refuerzo date on create', (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await selectTipo(tester, 'Desparasitación');
+
+      final field =
+          find.byKey(const Key('field_fecha_vencimiento_desparasitacion'));
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Desparasitación nueva');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _tapGuardar(tester);
+
+      final saved = savedByMotivo('Desparasitación nueva');
+      final persisted = saved['fechaVencimientoDesparasitacion'] as String?;
+      final expectedDay = DateTime.now().add(const Duration(days: 1));
+
+      expect(persisted, isNotNull);
+      final parsed = DateTime.parse(persisted!);
+      expect(parsed.year, expectedDay.year);
+      expect(parsed.month, expectedDay.month);
+      expect(parsed.day, expectedDay.day);
+    });
+
+    testWidgets('should reject refuerzo not after fechaConsulta',
+        (tester) async {
+      final fecha = DateTime(2026, 8, 6);
+      await tester.pumpWidget(_buildPage(
+        existing: desparasitacion(
+          id: 'consulta-invalida',
+          motivo: 'Desparasitación inválida',
+          fechaConsulta: fecha,
+          fechaVencimientoDesparasitacion: fecha,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await _tapGuardar(tester);
+
+      expect(find.text('Debe ser posterior a la fecha de consulta'),
+          findsOneWidget);
+    });
+
+    testWidgets('should not persist refuerzo when tipoEvento changes',
+        (tester) async {
+      await tester.pumpWidget(_buildPage(
+        existing: desparasitacion(
+          id: 'consulta-cambia-tipo',
+          motivo: 'Desparasitación cambiada',
+          fechaConsulta: DateTime(2026, 8, 6),
+          fechaVencimientoDesparasitacion: DateTime(2027, 2, 10),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('field_fecha_vencimiento_desparasitacion')),
+          findsOneWidget);
+
+      await selectTipo(tester, 'Vacunación');
+      expect(find.byKey(const Key('field_fecha_vencimiento_desparasitacion')),
+          findsNothing);
+
+      await _tapGuardar(tester);
+
+      final box = Hive.box<Map>('consultas');
+      final saved =
+          Map<String, dynamic>.from(box.get('consulta-cambia-tipo') as Map);
+      expect(saved['tipoEvento'], 'vacunacion');
+      expect(saved['fechaVencimientoDesparasitacion'], isNull);
+    });
+  });
+
   group('ConsultaFormPage storage warning', () {
     testWidgets('should show warning banner when storage between 35-40MB',
         (tester) async {
@@ -512,8 +650,7 @@ void main() {
       expect(find.byKey(const Key('storage_warning_banner')), findsOneWidget);
     });
 
-    testWidgets(
-        'should block VeteFilePicker button when storage exceeds 40MB',
+    testWidgets('should block VeteFilePicker button when storage exceeds 40MB',
         (tester) async {
       final result = StorageCheckResult(
         level: StorageWarningLevel.error,

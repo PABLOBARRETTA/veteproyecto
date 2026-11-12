@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/extensions/consulta_status_x.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 
 class ConsultaFormState {
@@ -23,6 +24,7 @@ class ConsultaFormState {
   final DateTime? fechaVencimientoVacuna;
   final String? protocoloAnestesia;
   final String? productoDesparasitante;
+  final DateTime? fechaVencimientoDesparasitacion;
   final Map<String, String> errors;
   final bool isLoading;
 
@@ -44,6 +46,7 @@ class ConsultaFormState {
     this.fechaVencimientoVacuna,
     this.protocoloAnestesia,
     this.productoDesparasitante,
+    this.fechaVencimientoDesparasitacion,
     this.errors = const {},
     this.isLoading = false,
   });
@@ -66,8 +69,14 @@ class ConsultaFormState {
     DateTime? fechaVencimientoVacuna,
     String? protocoloAnestesia,
     String? productoDesparasitante,
+    DateTime? fechaVencimientoDesparasitacion,
     Map<String, String>? errors,
     bool? isLoading,
+    bool clearLoteVacuna = false,
+    bool clearFechaVencimientoVacuna = false,
+    bool clearProtocoloAnestesia = false,
+    bool clearProductoDesparasitante = false,
+    bool clearFechaVencimientoDesparasitacion = false,
   }) {
     return ConsultaFormState(
       id: id ?? this.id,
@@ -83,10 +92,20 @@ class ConsultaFormState {
       adjuntos: adjuntos ?? this.adjuntos,
       estado: estado ?? this.estado,
       tipoEvento: tipoEvento ?? this.tipoEvento,
-      loteVacuna: loteVacuna ?? this.loteVacuna,
-      fechaVencimientoVacuna: fechaVencimientoVacuna ?? this.fechaVencimientoVacuna,
-      protocoloAnestesia: protocoloAnestesia ?? this.protocoloAnestesia,
-      productoDesparasitante: productoDesparasitante ?? this.productoDesparasitante,
+      loteVacuna: clearLoteVacuna ? null : (loteVacuna ?? this.loteVacuna),
+      fechaVencimientoVacuna: clearFechaVencimientoVacuna
+          ? null
+          : (fechaVencimientoVacuna ?? this.fechaVencimientoVacuna),
+      protocoloAnestesia: clearProtocoloAnestesia
+          ? null
+          : (protocoloAnestesia ?? this.protocoloAnestesia),
+      productoDesparasitante: clearProductoDesparasitante
+          ? null
+          : (productoDesparasitante ?? this.productoDesparasitante),
+      fechaVencimientoDesparasitacion: clearFechaVencimientoDesparasitacion
+          ? null
+          : (fechaVencimientoDesparasitacion ??
+              this.fechaVencimientoDesparasitacion),
       errors: errors ?? this.errors,
       isLoading: isLoading ?? this.isLoading,
     );
@@ -140,13 +159,17 @@ class ConsultaFormNotifier extends StateNotifier<ConsultaFormState> {
 
   /// Cambia el tipo de evento y limpia los campos condicionales del tipo
   /// anterior para evitar que datos de otro tipo se persistan (REQ-021).
+  ///
+  /// Bloqueado cuando la consulta está finalizada (REQ-026).
   void updateTipoEvento(TipoEvento tipoEvento) {
+    if (!state.estado.isFieldEditable('tipoEvento')) return;
     state = state.copyWith(
       tipoEvento: tipoEvento,
-      loteVacuna: null,
-      fechaVencimientoVacuna: null,
-      protocoloAnestesia: null,
-      productoDesparasitante: null,
+      clearLoteVacuna: true,
+      clearFechaVencimientoVacuna: true,
+      clearProtocoloAnestesia: true,
+      clearProductoDesparasitante: true,
+      clearFechaVencimientoDesparasitacion: true,
     );
   }
 
@@ -164,6 +187,18 @@ class ConsultaFormNotifier extends StateNotifier<ConsultaFormState> {
 
   void updateProductoDesparasitante(String? productoDesparasitante) {
     state = state.copyWith(productoDesparasitante: productoDesparasitante);
+  }
+
+  /// Setea o limpia el refuerzo de desparasitación.
+  ///
+  /// Bloqueado cuando la consulta está finalizada (REQ-026).
+  void updateFechaVencimientoDesparasitacion(DateTime? fecha) {
+    if (!state.estado.isFieldEditable('fechaVencimientoDesparasitacion')) {
+      return;
+    }
+    state = fecha == null
+        ? state.copyWith(clearFechaVencimientoDesparasitacion: true)
+        : state.copyWith(fechaVencimientoDesparasitacion: fecha);
   }
 
   void updateFechaConsulta(DateTime fecha) {
