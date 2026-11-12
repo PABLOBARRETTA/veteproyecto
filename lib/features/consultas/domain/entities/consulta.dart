@@ -26,6 +26,7 @@ class Consulta {
   final DateTime? fechaVencimientoVacuna;
   final String? protocoloAnestesia;
   final String? productoDesparasitante;
+  final DateTime? fechaVencimientoDesparasitacion;
 
   Consulta({
     required this.id,
@@ -48,6 +49,7 @@ class Consulta {
     this.fechaVencimientoVacuna,
     this.protocoloAnestesia,
     this.productoDesparasitante,
+    this.fechaVencimientoDesparasitacion,
   }) {
     // Validación de motivo
     final motivoTrimmed = motivo.trim();
@@ -89,6 +91,7 @@ class Consulta {
     DateTime? fechaVencimientoVacuna,
     String? protocoloAnestesia,
     String? productoDesparasitante,
+    DateTime? fechaVencimientoDesparasitacion,
   }) {
     const uuid = Uuid();
     return Consulta(
@@ -111,6 +114,7 @@ class Consulta {
       fechaVencimientoVacuna: fechaVencimientoVacuna,
       protocoloAnestesia: protocoloAnestesia,
       productoDesparasitante: productoDesparasitante,
+      fechaVencimientoDesparasitacion: fechaVencimientoDesparasitacion,
     );
   }
 
@@ -136,6 +140,8 @@ class Consulta {
     DateTime? fechaVencimientoVacuna,
     String? protocoloAnestesia,
     String? productoDesparasitante,
+    DateTime? fechaVencimientoDesparasitacion,
+    bool clearFechaVencimientoDesparasitacion = false,
   }) {
     return Consulta(
       id: id ?? this.id,
@@ -158,6 +164,10 @@ class Consulta {
       fechaVencimientoVacuna: fechaVencimientoVacuna ?? this.fechaVencimientoVacuna,
       protocoloAnestesia: protocoloAnestesia ?? this.protocoloAnestesia,
       productoDesparasitante: productoDesparasitante ?? this.productoDesparasitante,
+      fechaVencimientoDesparasitacion: clearFechaVencimientoDesparasitacion
+          ? null
+          : (fechaVencimientoDesparasitacion ??
+              this.fechaVencimientoDesparasitacion),
     );
   }
 
