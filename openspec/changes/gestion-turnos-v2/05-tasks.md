@@ -34,11 +34,11 @@ Chain strategy: pending
 
 ## Phase 2: Persistencia y providers (PR 2)
 
-- [ ] 2.1 Abrir `Box<Map>('recordatorios')` en `isar_database.dart`.
-- [ ] 2.2 Crear `recordatorio_envio_collection.dart` y `recordatorios_dao.dart` (`getConfig`, `getEnviados`, `upsert`).
-- [ ] 2.3 Crear `recordatorios_repository_impl.dart` (defaults 48 h / 30 días; inválido conserva anterior).
-- [ ] 2.4 Crear `recordatorios_provider.dart` (`alertasProvider`, `badgeCountProvider`, `configuracionProvider`, `invalidateRecordatorios`).
-- [ ] 2.5 Tests de DAO y provider con caja Hive temporal.
+- [x] 2.1 Abrir `Box<Map>('recordatorios')` en `isar_database.dart`.
+- [x] 2.2 Crear `recordatorio_envio_collection.dart` y `recordatorios_dao.dart` (`getConfig`, `getEnviados`, `upsert`).
+- [x] 2.3 Crear `recordatorios_repository_impl.dart` (defaults 48 h / 30 días; inválido conserva anterior).
+- [x] 2.4 Crear `recordatorios_provider.dart` (`alertasProvider`, `badgeCountProvider`, `configuracionProvider`, `invalidateRecordatorios`).
+- [x] 2.5 Tests de DAO y provider con caja Hive temporal.
 
 ## Phase 3: Desparasitación (PR 3)
 

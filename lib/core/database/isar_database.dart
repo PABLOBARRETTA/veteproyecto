@@ -11,6 +11,7 @@ Future<void> openHiveDatabase() async {
   await Hive.openBox('mascotas');
   await Hive.openBox('propietarios');
   await Hive.openBox<Map>('consultas');
+  await Hive.openBox<Map>('recordatorios');
 
   Hive.registerAdapter(VeterinarioCollectionAdapter());
   Hive.registerAdapter(TurnoCollectionAdapter());
