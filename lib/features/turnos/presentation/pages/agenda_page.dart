@@ -6,6 +6,7 @@ import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
@@ -118,6 +119,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       ref.read(promocionPropuestaProvider.notifier).state =
           resultado.promocionPropuesta;
       ref.invalidate(turnosByRangoFechaProvider);
+      invalidateRecordatorios(ref.invalidate);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,6 +139,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       ref.read(promocionPropuestaProvider.notifier).state =
           resultado.promocionPropuesta;
       ref.invalidate(turnosByRangoFechaProvider);
+      invalidateRecordatorios(ref.invalidate);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

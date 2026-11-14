@@ -433,6 +433,178 @@ void main() {
               .text,
           isEmpty);
     });
+
+    testWidgets('should show nombreVacuna field only for vacunacion',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('field_nombre_vacuna')), findsNothing);
+
+      await selectTipo(tester, 'Vacunación');
+      expect(find.byKey(const Key('field_nombre_vacuna')), findsOneWidget);
+
+      await tester.enterText(
+          find.byKey(const Key('field_nombre_vacuna')), 'Rabia');
+
+      await selectTipo(tester, 'Cirugía');
+      expect(find.byKey(const Key('field_nombre_vacuna')), findsNothing);
+
+      await selectTipo(tester, 'Vacunación');
+      expect(
+          tester
+              .widget<TextFormField>(
+                  find.byKey(const Key('field_nombre_vacuna')))
+              .controller!
+              .text,
+          isEmpty);
+    });
+
+    testWidgets('should persist nombreVacuna on create', (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await selectTipo(tester, 'Vacunación');
+      await tester.enterText(
+          find.byKey(const Key('field_nombre_vacuna')), 'Rabia');
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Vacuna con nombre');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _tapGuardar(tester);
+
+      final saved = savedByMotivo('Vacuna con nombre');
+      expect(saved['nombreVacuna'], 'Rabia');
+    });
+
+    testWidgets('should load nombreVacuna in edit mode', (tester) async {
+      final existing = Consulta(
+        id: 'consulta-vacuna',
+        mascotaId: 'mascota-1',
+        fechaConsulta: DateTime(2026, 8, 6),
+        motivo: 'Vacuna anual',
+        veterinario: 'Dr. López',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+        tipoEvento: TipoEvento.vacunacion,
+        nombreVacuna: 'Rabia',
+      );
+      await tester.pumpWidget(_buildPage(existing: existing));
+      await tester.pumpAndSettle();
+
+      expect(
+          tester
+              .widget<TextFormField>(
+                  find.byKey(const Key('field_nombre_vacuna')))
+              .controller!
+              .text,
+          'Rabia');
+    });
+  });
+
+  group('ConsultaFormPage vacunación validaciones (REQ-044)', () {
+    Future<void> selectTipo(WidgetTester tester, String label) async {
+      await tester.tap(find.byKey(const Key('field_tipo_evento')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Map<String, dynamic> savedByMotivo(String motivo) {
+      final box = Hive.box<Map>('consultas');
+      return box.values
+          .map((e) => Map<String, dynamic>.from(e))
+          .firstWhere((m) => m['motivo'] == motivo);
+    }
+
+    testWidgets('should reject nombre de vacuna longer than 100 chars',
+        (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await selectTipo(tester, 'Vacunación');
+      await tester.enterText(
+          find.byKey(const Key('field_nombre_vacuna')), 'A' * 101);
+      await _tapGuardar(tester);
+
+      expect(find.text('Máximo 100 caracteres'), findsOneWidget);
+    });
+
+    testWidgets('should reject lote longer than 100 chars', (tester) async {
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await selectTipo(tester, 'Vacunación');
+      await tester.enterText(
+          find.byKey(const Key('field_lote_vacuna')), 'B' * 101);
+      await _tapGuardar(tester);
+
+      expect(find.text('Máximo 100 caracteres'), findsOneWidget);
+    });
+
+    testWidgets('should reject proxima dosis not after fecha de consulta',
+        (tester) async {
+      final fecha = DateTime(2026, 8, 6);
+      final existing = Consulta(
+        id: 'consulta-vacuna-invalida',
+        mascotaId: 'mascota-1',
+        fechaConsulta: fecha,
+        motivo: 'Vacuna inválida',
+        veterinario: 'Dr. López',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: fecha,
+        tipoEvento: TipoEvento.vacunacion,
+        fechaVencimientoVacuna: fecha,
+      );
+      await tester.pumpWidget(_buildPage(existing: existing));
+      await tester.pumpAndSettle();
+
+      await _tapGuardar(tester);
+
+      expect(find.text('Debe ser posterior a la fecha de consulta'),
+          findsOneWidget);
+    });
+
+    testWidgets('should persist proxima dosis after fecha de consulta',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await selectTipo(tester, 'Vacunación');
+      final field =
+          find.byKey(const Key('field_fecha_vencimiento_vacuna'));
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const Key('field_motivo')), 'Vacuna con próxima dosis');
+      await tester.enterText(
+          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _tapGuardar(tester);
+
+      final saved = savedByMotivo('Vacuna con próxima dosis');
+      final persisted = saved['fechaVencimientoVacuna'] as String?;
+      final expectedDay = DateTime.now().add(const Duration(days: 1));
+
+      expect(persisted, isNotNull);
+      final parsed = DateTime.parse(persisted!);
+      expect(parsed.year, expectedDay.year);
+      expect(parsed.month, expectedDay.month);
+      expect(parsed.day, expectedDay.day);
+    });
   });
 
   group('ConsultaFormPage date pickers', () {

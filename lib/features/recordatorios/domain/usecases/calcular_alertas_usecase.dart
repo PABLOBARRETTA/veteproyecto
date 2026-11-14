@@ -1,5 +1,7 @@
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
@@ -13,11 +15,28 @@ class _VencimientoSanitario {
   final String mascotaId;
   final DateTime fecha;
 
-  const _VencimientoSanitario(this.tipo, this.mascotaId, this.fecha);
+  /// Nombre visible de la vacuna (solo para vacunación).
+  final String? vacunaNombre;
+
+  /// Identidad normalizada de la vacuna, usada para agrupar y deduplicar.
+  final String? vacunaClave;
+
+  const _VencimientoSanitario(
+    this.tipo,
+    this.mascotaId,
+    this.fecha, {
+    this.vacunaNombre,
+    this.vacunaClave,
+  });
 }
 
 class CalcularAlertasUseCase {
-  const CalcularAlertasUseCase();
+  const CalcularAlertasUseCase({
+    CalcularEstadoDosisUseCase calcularEstado =
+        const CalcularEstadoDosisUseCase(),
+  }) : _calcularEstado = calcularEstado;
+
+  final CalcularEstadoDosisUseCase _calcularEstado;
 
   List<Alerta> call({
     required List<Turno> turnos,
@@ -131,17 +150,47 @@ class CalcularAlertasUseCase {
 
       if (fecha == null) continue;
 
-      final key = '${tipo.name}:${consulta.mascotaId}';
+      // REQ-043: las vacunas se agrupan por mascota + vacuna; el resto de los
+      // vencimientos sanitarios sigue agrupándose solo por mascota.
+      final vacunaNombre =
+          tipo == TipoAlerta.vacunacion ? _nombreVacuna(consulta) : null;
+      final vacunaClave = vacunaNombre?.toLowerCase();
+
+      final key = vacunaClave == null
+          ? '${tipo.name}:${consulta.mascotaId}'
+          : '${tipo.name}:${consulta.mascotaId}:$vacunaClave';
       final actual = vigentes[key];
       if (actual == null || fecha.isAfter(actual.fecha)) {
-        vigentes[key] = _VencimientoSanitario(tipo, consulta.mascotaId, fecha);
+        vigentes[key] = _VencimientoSanitario(
+          tipo,
+          consulta.mascotaId,
+          fecha,
+          vacunaNombre: vacunaNombre,
+          vacunaClave: vacunaClave,
+        );
       }
     }
 
     final alertas = <Alerta>[];
 
     for (final vencimiento in vigentes.values) {
-      if (vencimiento.fecha.isAfter(limite)) continue;
+      final esVacunacion = vencimiento.tipo == TipoAlerta.vacunacion;
+      var estaVencida = vencimiento.fecha.isBefore(now);
+
+      if (esVacunacion) {
+        // Regla compartida con el carnet (REQ-041/043).
+        final estado = _calcularEstado(
+          proximaDosis: vencimiento.fecha,
+          now: now,
+          diasAnticipacion: config.anticipacionSanitariasDias,
+        );
+        if (estado != EstadoDosis.proxima && estado != EstadoDosis.vencida) {
+          continue;
+        }
+        estaVencida = estado == EstadoDosis.vencida;
+      } else if (vencimiento.fecha.isAfter(limite)) {
+        continue;
+      }
 
       final mascota = mascotas[vencimiento.mascotaId];
       if (mascota == null || !mascota.isActive) continue;
@@ -149,9 +198,25 @@ class CalcularAlertasUseCase {
       final propietario = propietarios[mascota.propietarioId];
       if (propietario == null || !propietario.estado) continue;
 
-      final clave = '${vencimiento.tipo.name}:${mascota.id}:'
+      final claveBase = '${vencimiento.tipo.name}:${mascota.id}:'
           '${vencimiento.fecha.toIso8601String()}';
-      if (clavesEnviadas.contains(clave)) continue;
+      final clave = vencimiento.vacunaClave == null
+          ? claveBase
+          : '${vencimiento.tipo.name}:${mascota.id}:'
+              '${vencimiento.vacunaClave}:'
+              '${vencimiento.fecha.toIso8601String()}';
+      // Retrocompatibilidad: antes de REQ-043 las vacunas se deduplicaban sin
+      // el nombre, así que también se respeta esa clave legacy.
+      if (clavesEnviadas.contains(clave) ||
+          (vencimiento.vacunaClave != null &&
+              clavesEnviadas.contains(claveBase))) {
+        continue;
+      }
+
+      final motivo = esVacunacion && vencimiento.vacunaNombre != null
+          ? '${vencimiento.tipo.label}: ${vencimiento.vacunaNombre} '
+              'de ${mascota.nombre}'
+          : '${vencimiento.tipo.label} de ${mascota.nombre}';
 
       alertas.add(Alerta(
         clave: clave,
@@ -161,12 +226,21 @@ class CalcularAlertasUseCase {
         propietarioId: propietario.id,
         propietarioNombre: propietario.nombre,
         fechaEvento: vencimiento.fecha,
-        motivo: '${vencimiento.tipo.label} de ${mascota.nombre}',
-        vencida: vencimiento.fecha.isBefore(now),
+        motivo: motivo,
+        vencida: estaVencida,
         telefonoRaw: propietario.telefono,
       ));
     }
 
     return alertas;
+  }
+
+  /// `nombreVacuna ?? motivo`, sin espacios extremos (REQ-042/043).
+  String _nombreVacuna(Consulta consulta) {
+    final nombre = consulta.nombreVacuna?.trim();
+    if (nombre != null && nombre.isNotEmpty) {
+      return nombre;
+    }
+    return consulta.motivo.trim();
   }
 }

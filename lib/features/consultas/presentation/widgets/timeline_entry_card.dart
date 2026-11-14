@@ -5,16 +5,55 @@ import 'package:veteproyecto/core/ui/widgets/vete_card.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
+import 'package:veteproyecto/features/consultas/presentation/widgets/estado_dosis_badge.dart';
 
-class TimelineEntryCard extends StatelessWidget {  final Consulta consulta;
+class TimelineEntryCard extends StatelessWidget {
+  /// Ventana de anticipación usada para el estado de dosis cuando el evento
+  /// es una vacunación.
+  static const int diasAnticipacionDefault = 30;
+
+  static const CalcularEstadoDosisUseCase _calcularEstado =
+      CalcularEstadoDosisUseCase();
+
+  final Consulta consulta;
   final VoidCallback onTap;
+
+  /// Fecha de referencia para calcular el estado de la dosis. Inyectable en
+  /// tests; en producción se usa [DateTime.now].
+  final DateTime? now;
+
+  /// Días de anticipación para marcar una dosis como `próxima`.
+  final int diasAnticipacion;
 
   const TimelineEntryCard({
     super.key,
     required this.consulta,
     required this.onTap,
+    this.now,
+    this.diasAnticipacion = diasAnticipacionDefault,
   });
+
+  bool get _esVacunacion => consulta.tipoEvento == TipoEvento.vacunacion;
+
+  /// `nombreVacuna ?? motivo`, con trim; cae al motivo si el nombre está vacío.
+  String get _titulo {
+    if (_esVacunacion) {
+      final nombre = consulta.nombreVacuna?.trim();
+      if (nombre != null && nombre.isNotEmpty) return nombre;
+    }
+    return consulta.motivo;
+  }
+
+  EstadoDosis _estadoDosis() {
+    return _calcularEstado(
+      proximaDosis: consulta.fechaVencimientoVacuna,
+      now: now ?? DateTime.now(),
+      diasAnticipacion: diasAnticipacion,
+    );
+  }
 
   ChipType _chipType() {
     switch (consulta.estado) {
@@ -73,11 +112,21 @@ class TimelineEntryCard extends StatelessWidget {  final Consulta consulta;
               ],
             ),
             const SizedBox(height: VeteSpacing.sm),
-            Text(
-              consulta.motivo,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _titulo,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
+                ),
+                if (_esVacunacion) ...[
+                  const SizedBox(width: VeteSpacing.sm),
+                  EstadoDosisBadge(estado: _estadoDosis()),
+                ],
+              ],
             ),
             Text(
               consulta.veterinario,

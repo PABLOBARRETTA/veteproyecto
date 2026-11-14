@@ -2,7 +2,7 @@
 
 **Change**: `gestion-turnos-v2`
 **Mode**: Standard (sin Strict TDD: no hay `strict_tdd` configurado)
-**Slices aplicadas**: PR 1 — Phase 1 (Dominio) · PR 2 — Phase 2 (Persistencia y providers) · PR 3 — Phase 3 (Desparasitación)
+**Slices aplicadas**: PR 1 — Phase 1 (Dominio) · PR 2 — Phase 2 (Persistencia y providers) · PR 3 — Phase 3 (Desparasitación) · PR 4 — Phase 4 (Bandeja, configuración, rutas y badge) · PR 5 parcial (integración: detalle de turno e invalidación)
 **Fecha**: 2026-11-11 / 2026-11-12
 
 ## Completed Tasks
@@ -23,6 +23,14 @@
 - [x] 3.4 `ConsultaFormNotifier`: campo + set/clear + limpieza al cambiar tipo y bloqueo si `finalizada`.
 - [x] 3.5 Date picker de refuerzo y validación `> fechaConsulta` (solo `desparasitacion`).
 - [x] 3.6 Tests de alta, validación, cambio de tipo y `fromMap` legacy (REQ-011).
+- [x] 4.1 `AlertaCard` con tipo, mascota, propietario, fecha, motivo, chip de vencida y acción WhatsApp.
+- [x] 4.2 `RecordatoriosPage` con orden por fecha, filtros (todas/turnos/sanitarias), estado vacío y acción WhatsApp.
+- [x] 4.3 `ConfiguracionRecordatoriosPage` con rangos 1..720 h / 1..365 días, switches por tipo y persistencia.
+- [x] 4.4 Rutas `/recordatorios` y `/recordatorios/configuracion`, `HomeShell` reactivo con `Badge`.
+- [x] 4.5 Tests de widget de tarjeta, bandeja, configuración, badge y navegación.
+- [x] 5.1 Acción "Recordar por WhatsApp" en el detalle de turnos `pendiente`/`confirmado`, construyendo la misma `Alerta` (clave `turno:{id}:{fecha}`) y bloqueándola con motivo visible si el teléfono no es enrutable (REQ-007/REQ-005).
+- [x] 5.2 `invalidateRecordatorios` tras confirmar/cancelar/ausente/atendido/reprogramar turnos, crear/editar consultas y en la configuración (REQ-012).
+- [x] 5.3 `url_launcher` con `LaunchMode.externalApplication`; la alerta se marca gestionada solo si el lanzamiento devuelve `true` (REQ-004), reutilizado por la bandeja y el detalle.
 
 ## Files Changed
 
@@ -63,6 +71,20 @@
 | `test/features/consultas/application/state/consulta_form_notifier_test.dart` | Modified | Set/clear, limpieza por tipo y bloqueo finalizada. |
 | `test/features/consultas/infrastructure/persistence/consultas_dao_test.dart` | Modified | `softDelete` conserva el refuerzo. |
 | `test/features/consultas/presentation/pages/consulta_form_page_test.dart` | Modified | Visibilidad, alta, validación y cambio de tipo (REQ-011). |
+| `lib/features/recordatorios/presentation/widgets/alerta_card.dart` | Created | Ítem con tipo, mascota, propietario, fecha, motivo, vencida y acción WhatsApp deshabilitada con motivo. |
+| `lib/features/recordatorios/presentation/pages/recordatorios_page.dart` | Created | Bandeja con filtros, estado vacío, envío y marcado como gestionada con invalidación. |
+| `lib/features/recordatorios/presentation/pages/configuracion_recordatorios_page.dart` | Created | Formulario con rangos validados, switches y guardado vía repositorio. |
+| `lib/features/recordatorios/application/providers/recordatorios_provider.dart` | Modified | `whatsAppLauncherProvider`, `abrirWhatsAppUseCaseProvider` y `marcarAlertaGestionadaUseCaseProvider`. |
+| `lib/core/router/app_router.dart` | Modified | Rutas de recordatorios, `HomeShell` como `ConsumerStatefulWidget` y `Badge` con pendientes. |
+| `pubspec.yaml` / `pubspec.lock` | Modified | Dependencia `url_launcher` para el deep link de WhatsApp. |
+| `test/features/recordatorios/presentation/widgets/alerta_card_test.dart` | Created | Render, vencida, teléfono inválido y callback. |
+| `test/features/recordatorios/presentation/pages/recordatorios_page_test.dart` | Created | Vacío, filtros, teléfono inválido, fallo de apertura y éxito con registro. |
+| `test/features/recordatorios/presentation/pages/configuracion_recordatorios_page_test.dart` | Created | Precarga, rango inválido y guardado de valores + switches. |
+| `test/core/router/app_router_test.dart` | Modified | Rutas de recordatorios y badge/navegación desde el bottom nav. |
+| `lib/features/turnos/presentation/pages/turno_detail_page.dart` | Modified | Acción "Recordar por WhatsApp" para `pendiente`/`confirmado`, validación de teléfono con motivo visible e invalidación de recordatorios tras cada mutación. |
+| `lib/features/turnos/presentation/pages/turno_form_page.dart` | Modified | Invalida recordatorios al crear o reprogramar un turno. |
+| `lib/features/turnos/presentation/pages/agenda_page.dart` | Modified | Invalida recordatorios al cancelar o marcar ausente desde la agenda. |
+| `lib/features/consultas/presentation/pages/consulta_form_page.dart` | Modified | Invalida recordatorios al crear o editar una consulta. |
 
 ## Verification
 
@@ -71,6 +93,10 @@
 - `flutter test test/features/consultas/domain/entities/consulta_test.dart test/features/consultas/data/models/consulta_collection_test.dart` → 16 tests, sin regresiones.
 - `flutter analyze lib/features/consultas test/features/consultas` → sin issues.
 - `flutter test test/features/consultas test/features/recordatorios` → 180 tests, todos en verde (incluye 61 del alcance directo de PR 3).
+- `flutter analyze lib/features/recordatorios lib/core/router test/features/recordatorios test/core/router` → sin issues.
+- `flutter test test/features/recordatorios test/features/consultas test/core/router` → 200 tests, todos en verde (incluye 20 del alcance directo de PR 4).
+- `flutter analyze lib/features/turnos lib/features/consultas lib/features/recordatorios` → sin issues.
+- `flutter test test/features/turnos/presentation/pages/turno_detail_page_test.dart test/features/turnos/presentation/pages/turno_form_page_test.dart test/features/turnos/presentation/pages/agenda_page_test.dart test/features/consultas/presentation test/features/recordatorios` → 166 tests, todos en verde.
 
 ## Deviations from Design
 
@@ -79,6 +105,10 @@
 - **`AbrirWhatsAppUseCase` con launcher inyectable**: el dominio no depende de `url_launcher`. La integración con `launchUrl(..., externalApplication)` queda para PR 5 (task 5.3), manteniendo el use case testeable sin plugins.
 - **Provider ensambla mascotas/propietarios vía repositorios** en lugar de DAOs crudos: evita duplicar el mapeo collection→entity que ya exponen `MascotasRepository.getAll()` y `PropietariosRepository.getAll()`. Mismo resultado que el data flow del design.
 - **`alertasProvider` consulta turnos siempre**, incluso si `turnosActivos` es `false`; el filtro por flags queda en el use case puro. Es una lectura extra acotada a la ventana máxima, sin impacto funcional.
+- **`url_launcher` se integra en PR 4, no en PR 5**: la acción WhatsApp de la bandeja necesita un lanzador real, así que `whatsAppLauncherProvider` usa `launchUrl(..., externalApplication)` desde este slice. La task 5.3 queda cubierta para la bandeja; PR 5 conserva la acción en el detalle de turno, la invalidación en mutaciones y la verificación global.
+- **`HomeShell` pasa a `ConsumerStatefulWidget`**: para observar `badgeCountProvider` y renderizar el `Badge` sin tocar el estado de navegación existente.
+- **5.3 ya cubierto desde PR 4**: `whatsAppLauncherProvider` y la bandeja ya usaban `launchUrl(..., externalApplication)` y marcaban solo con resultado `true`. Este slice reutiliza ese contrato en el detalle; no se agregó una segunda integración.
+- **Acción de detalle deshabilitada sin teléfono**: el detalle resuelve mascota y propietario vía providers y aplica la misma regla AR antes de habilitar el botón, mostrando el motivo visible (REQ-005).
 
 ## Issues Found
 
@@ -86,17 +116,17 @@
 
 ## Remaining Tasks
 
-- [ ] Phase 4: bandeja, configuración, rutas y badge (PR 4).
-- [ ] Phase 5: integración en detalle de turno, `url_launcher` y verificación global (PR 5).
+- [ ] 5.4 Tests de integración: consulta alimenta alerta; gestionar baja badge.
+- [ ] 5.5 Ejecutar `flutter test` y `flutter analyze`; documentar la regla AR en el README.
 
 ## Workload / PR Boundary
 
-- Mode: chained PR slice (PR 3 de 5).
-- Current work unit: REQ-011 de punta a punta (collection/adapter, DAO, notifier, formulario, soft-lock y tests).
-- Boundary: empieza en `ConsultaCollection` y termina en `ConsultaFormPage`; no incluye bandeja, rutas, badge ni `url_launcher`.
-- Estimated review budget impact: ~250 líneas netas (persistencia + formulario + tests), dentro del slice previsto.
+- Mode: chained PR slice (PR 5 de 5, parcial 5.1–5.3).
+- Current work unit: REQ-007/REQ-004/REQ-005/REQ-012 en integración (detalle de turno + invalidación).
+- Boundary: empieza en `turno_detail_page.dart` y termina en `consulta_form_page.dart`; no incluye los tests de integración de 5.4 ni la verificación global/README de 5.5.
+- Estimated review budget impact: ~120 líneas netas, dentro del slice previsto.
 - Chain strategy: `pending` en `05-tasks.md`; este slice no crea ramas ni PR.
 
 ## Status
 
-16/26 tasks complete (Phase 1 + Phase 2 + Phase 3). Listo para PR 4 o para verificación del slice.
+24/26 tasks complete (Phase 1 + Phase 2 + Phase 3 + Phase 4 + 5.1–5.3). Listo para 5.4–5.5 o verificación del slice.

@@ -12,6 +12,8 @@ import 'package:veteproyecto/features/mascotas/domain/usecases/reactivate_mascot
 import 'package:veteproyecto/features/mascotas/presentation/pages/mascota_detail_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
 
 class _FakeDeleteMascotaUseCase implements DeleteMascotaUseCase {
   String? deletedId;
@@ -93,6 +95,9 @@ List<Override> _baseOverrides() => [
       consultasByMascotaProvider('mascota-1').overrideWith(
         (ref) async => [],
       ),
+      configuracionProvider.overrideWith(
+        (ref) async => const ConfiguracionRecordatorios(),
+      ),
     ];
 
 void main() {
@@ -133,6 +138,50 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('No hay consultas'), findsOneWidget);
+      },
+    );
+  });
+
+  group('MascotaDetailPage — Vacunación tab (REQ-045)', () {
+    testWidgets(
+      'should show three tabs including Vacunación',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _baseOverrides(),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const MascotaDetailPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Información'), findsOneWidget);
+        expect(find.text('Historia Clínica'), findsOneWidget);
+        expect(find.text('Vacunación'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show empty vaccination carnet when Vacunación tab is tapped',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _baseOverrides(),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const MascotaDetailPage(mascotaId: 'mascota-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Vacunación'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('No hay vacunas registradas'), findsOneWidget);
+        expect(find.text('Registrar vacuna'), findsOneWidget);
       },
     );
   });

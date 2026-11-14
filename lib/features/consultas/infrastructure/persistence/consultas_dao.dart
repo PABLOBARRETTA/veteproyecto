@@ -67,6 +67,7 @@ class ConsultasDao {
       fechaAlta: consulta.fechaAlta,
       fechaBaja: DateTime.now(),
       tipoEvento: consulta.tipoEvento,
+      nombreVacuna: consulta.nombreVacuna,
       loteVacuna: consulta.loteVacuna,
       fechaVencimientoVacuna: consulta.fechaVencimientoVacuna,
       protocoloAnestesia: consulta.protocoloAnestesia,

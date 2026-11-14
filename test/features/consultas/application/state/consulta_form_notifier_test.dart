@@ -62,6 +62,7 @@ void main() {
     test('should clear conditional fields when tipoEvento changes', () {
       notifier.updateFechaVencimientoDesparasitacion(refuerzo);
       notifier.updateProductoDesparasitante('Antipulgas');
+      notifier.updateNombreVacuna('Rabia');
       notifier.updateLoteVacuna('L-2026-42');
       notifier.updateFechaVencimientoVacuna(DateTime(2027, 1, 1));
       notifier.updateProtocoloAnestesia('General');
@@ -71,9 +72,18 @@ void main() {
       expect(notifier.state.tipoEvento, TipoEvento.vacunacion);
       expect(notifier.state.fechaVencimientoDesparasitacion, isNull);
       expect(notifier.state.productoDesparasitante, isNull);
+      expect(notifier.state.nombreVacuna, isNull);
       expect(notifier.state.loteVacuna, isNull);
       expect(notifier.state.fechaVencimientoVacuna, isNull);
       expect(notifier.state.protocoloAnestesia, isNull);
+    });
+
+    test('should set and clear nombreVacuna', () {
+      notifier.updateNombreVacuna('Rabia');
+      expect(notifier.state.nombreVacuna, 'Rabia');
+
+      notifier.updateNombreVacuna(null);
+      expect(notifier.state.nombreVacuna, isNull);
     });
 
     test('should block updates when consulta is finalizada', () {

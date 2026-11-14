@@ -356,6 +356,86 @@ void main() {
     });
   });
 
+  group('nombreVacuna (REQ-001/REQ-031)', () {
+    test('should roundtrip entity with nombreVacuna', () {
+      final entity = Consulta(
+        id: 'vacunacion-id',
+        mascotaId: 'mascota-456',
+        fechaConsulta: validFechaConsulta,
+        motivo: 'Vacunación anual',
+        veterinario: 'Dr. García',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: validFechaAlta,
+        tipoEvento: TipoEvento.vacunacion,
+        nombreVacuna: 'Rabia',
+        loteVacuna: 'L-2026-42',
+      );
+
+      final collection = ConsultaCollection.fromEntity(entity);
+      final map = collection.toMap();
+      final restored = ConsultaCollection.fromMap(map).toEntity();
+
+      expect(map['nombreVacuna'], 'Rabia');
+      expect(restored.nombreVacuna, 'Rabia');
+      expect(restored.loteVacuna, 'L-2026-42');
+      expect(restored.tipoEvento, TipoEvento.vacunacion);
+    });
+
+    test('should load legacy record without nombreVacuna as null (no data loss)',
+        () {
+      final legacyMap = {
+        'id': 'legacy-vacunacion',
+        'mascotaId': 'mascota-456',
+        'fechaConsulta': validFechaConsulta.toIso8601String(),
+        'motivo': 'Vacunación anual',
+        'veterinario': 'Dr. García',
+        'adjuntos': <String>[],
+        'estado': 'pendiente',
+        'activa': true,
+        'fechaAlta': validFechaAlta.toIso8601String(),
+        'fechaBaja': null,
+        'tipoEvento': 'vacunacion',
+        'loteVacuna': 'L-2026-42',
+      };
+
+      final collection = ConsultaCollection.fromMap(legacyMap);
+
+      expect(collection.nombreVacuna, isNull);
+      expect(collection.toEntity().nombreVacuna, isNull);
+      expect(collection.toEntity().motivo, 'Vacunación anual');
+      expect(collection.loteVacuna, 'L-2026-42');
+    });
+
+    test('should block nombreVacuna when estado is finalizada (REQ-021)', () {
+      final collection = ConsultaCollection(
+        id: 'test-id',
+        mascotaId: 'mascota-456',
+        fechaConsulta: validFechaConsulta,
+        motivo: 'Vacunación anual',
+        veterinario: 'Dr. García',
+        estado: 'finalizada',
+        adjuntos: [],
+        activa: true,
+        fechaAlta: validFechaAlta,
+        tipoEvento: 'vacunacion',
+        nombreVacuna: 'Rabia',
+      );
+
+      expect(
+        collection.isFieldEditableInEstado(
+            'nombreVacuna', ConsultaEstado.finalizada),
+        isFalse,
+      );
+      expect(
+        collection.isFieldEditableInEstado(
+            'nombreVacuna', ConsultaEstado.pendiente),
+        isTrue,
+      );
+    });
+  });
+
   group('Soft-lock tipoEvento (REQ-021/REQ-026)', () {
     test(
         'should block tipoEvento and conditional clinical fields when finalizada',

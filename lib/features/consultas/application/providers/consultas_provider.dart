@@ -3,8 +3,10 @@ import 'package:hive/hive.dart';
 import 'package:veteproyecto/core/services/storage_monitor.dart';
 import 'package:veteproyecto/features/consultas/application/state/consulta_form_notifier.dart';
 import 'package:veteproyecto/features/consultas/application/state/historia_clinica_notifier.dart';
+import 'package:veteproyecto/features/consultas/application/state/vacunacion_notifier.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+import 'package:veteproyecto/features/consultas/domain/models/dosis_vacuna.dart';
 import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_repository.dart';
 import 'package:veteproyecto/features/consultas/infrastructure/persistence/consultas_dao.dart';
 import 'package:veteproyecto/features/consultas/infrastructure/repositories/consultas_repository_impl.dart';
@@ -67,6 +69,20 @@ final historiaClinicaProvider = StateNotifierProvider.autoDispose
     final cached =
         ref.read(consultasByMascotaProvider(mascotaId)).valueOrNull;
     return HistoriaClinicaNotifier(
+      initialConsultas: cached ?? const <Consulta>[],
+    );
+  },
+);
+
+/// Carnet de vacunación por mascota (REQ-040). La vista observa las consultas
+/// y la ventana configurada, y empuja los datos al notifier que aplica las
+/// reglas puras de dominio (REQ-041/042).
+final vacunacionProvider = StateNotifierProvider.autoDispose
+    .family<VacunacionNotifier, CarnetVacunacion, String>(
+  (ref, mascotaId) {
+    final cached =
+        ref.read(consultasByMascotaProvider(mascotaId)).valueOrNull;
+    return VacunacionNotifier(
       initialConsultas: cached ?? const <Consulta>[],
     );
   },

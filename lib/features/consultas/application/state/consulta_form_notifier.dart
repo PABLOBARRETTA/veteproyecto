@@ -20,6 +20,7 @@ class ConsultaFormState {
   final TipoEvento tipoEvento;
 
   /// Campos opcionales según tipo de evento
+  final String? nombreVacuna;
   final String? loteVacuna;
   final DateTime? fechaVencimientoVacuna;
   final String? protocoloAnestesia;
@@ -42,6 +43,7 @@ class ConsultaFormState {
     this.adjuntos = const [],
     this.estado = ConsultaEstado.pendiente,
     this.tipoEvento = TipoEvento.consultaGeneral,
+    this.nombreVacuna,
     this.loteVacuna,
     this.fechaVencimientoVacuna,
     this.protocoloAnestesia,
@@ -65,6 +67,7 @@ class ConsultaFormState {
     List<AttachmentFile>? adjuntos,
     ConsultaEstado? estado,
     TipoEvento? tipoEvento,
+    String? nombreVacuna,
     String? loteVacuna,
     DateTime? fechaVencimientoVacuna,
     String? protocoloAnestesia,
@@ -72,6 +75,7 @@ class ConsultaFormState {
     DateTime? fechaVencimientoDesparasitacion,
     Map<String, String>? errors,
     bool? isLoading,
+    bool clearNombreVacuna = false,
     bool clearLoteVacuna = false,
     bool clearFechaVencimientoVacuna = false,
     bool clearProtocoloAnestesia = false,
@@ -92,6 +96,8 @@ class ConsultaFormState {
       adjuntos: adjuntos ?? this.adjuntos,
       estado: estado ?? this.estado,
       tipoEvento: tipoEvento ?? this.tipoEvento,
+      nombreVacuna:
+          clearNombreVacuna ? null : (nombreVacuna ?? this.nombreVacuna),
       loteVacuna: clearLoteVacuna ? null : (loteVacuna ?? this.loteVacuna),
       fechaVencimientoVacuna: clearFechaVencimientoVacuna
           ? null
@@ -165,12 +171,19 @@ class ConsultaFormNotifier extends StateNotifier<ConsultaFormState> {
     if (!state.estado.isFieldEditable('tipoEvento')) return;
     state = state.copyWith(
       tipoEvento: tipoEvento,
+      clearNombreVacuna: true,
       clearLoteVacuna: true,
       clearFechaVencimientoVacuna: true,
       clearProtocoloAnestesia: true,
       clearProductoDesparasitante: true,
       clearFechaVencimientoDesparasitacion: true,
     );
+  }
+
+  void updateNombreVacuna(String? nombreVacuna) {
+    state = nombreVacuna == null
+        ? state.copyWith(clearNombreVacuna: true)
+        : state.copyWith(nombreVacuna: nombreVacuna);
   }
 
   void updateLoteVacuna(String? loteVacuna) {

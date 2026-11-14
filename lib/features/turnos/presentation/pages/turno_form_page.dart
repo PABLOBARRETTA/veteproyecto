@@ -4,6 +4,7 @@ import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/date_picker_field.dart';
@@ -126,6 +127,7 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
               observaciones: observaciones.isEmpty ? null : observaciones,
             );
       }
+      invalidateRecordatorios(ref.invalidate);
       if (mounted) Navigator.of(context).pop(resultado);
     } catch (e) {
       if (mounted) {

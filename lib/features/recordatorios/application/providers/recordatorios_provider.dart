@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
 import 'package:veteproyecto/features/recordatorios/domain/repositories/i_recordatorios_repository.dart';
+import 'package:veteproyecto/features/recordatorios/domain/usecases/abrir_whatsapp_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/domain/usecases/calcular_alertas_usecase.dart';
+import 'package:veteproyecto/features/recordatorios/domain/usecases/marcar_alerta_gestionada_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/infrastructure/persistence/recordatorios_dao.dart';
 import 'package:veteproyecto/features/recordatorios/infrastructure/repositories/recordatorios_repository_impl.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
@@ -85,6 +88,25 @@ final badgeCountProvider = Provider.autoDispose<int>((ref) {
         data: (alertas) => alertas.length,
         orElse: () => 0,
       );
+});
+
+/// Lanzador externo de WhatsApp. Se inyecta para poder testear la UI sin
+/// plugins; en producción abre la app externa (REQ-004).
+final whatsAppLauncherProvider = Provider<WhatsAppLauncher>((ref) {
+  return (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+});
+
+/// Apertura de WhatsApp con normalización de teléfono y mensaje por tipo.
+final abrirWhatsAppUseCaseProvider = Provider<AbrirWhatsAppUseCase>((ref) {
+  return AbrirWhatsAppUseCase(launcher: ref.watch(whatsAppLauncherProvider));
+});
+
+/// Registro local de la alerta gestionada (REQ-006).
+final marcarAlertaGestionadaUseCaseProvider =
+    Provider<MarcarAlertaGestionadaUseCase>((ref) {
+  return MarcarAlertaGestionadaUseCase(
+    ref.watch(recordatoriosRepositoryProvider),
+  );
 });
 
 /// Invalida la bandeja, el badge y la configuración tras mutaciones de turnos,

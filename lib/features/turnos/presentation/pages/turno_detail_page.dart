@@ -6,6 +6,11 @@ import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
+import 'package:veteproyecto/features/recordatorios/domain/usecases/normalizar_telefono_usecase.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
@@ -97,6 +102,9 @@ class _TurnoDetalleContenido extends ConsumerWidget {
   bool get _puedeCancelar =>
       turno.estado.canTransitionTo(TurnoEstado.cancelado);
   bool get _puedeReprogramar => turno.estado == TurnoEstado.confirmado;
+  bool get _puedeRecordar =>
+      turno.estado == TurnoEstado.pendiente ||
+      turno.estado == TurnoEstado.confirmado;
 
   void _mostrarMensaje(BuildContext context, String mensaje) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -108,6 +116,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     try {
       await ref.read(confirmTurnoUseCaseProvider).call(turno.id);
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
+      invalidateRecordatorios(ref.invalidate);
       if (!context.mounted) return;
       _mostrarMensaje(context, 'Turno confirmado');
     } catch (e) {
@@ -123,6 +132,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
       ref.read(promocionPropuestaProvider.notifier).state =
           resultado.promocionPropuesta;
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
+      invalidateRecordatorios(ref.invalidate);
       if (!context.mounted) return;
       _mostrarMensaje(context, 'Turno cancelado');
     } catch (e) {
@@ -138,6 +148,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
       ref.read(promocionPropuestaProvider.notifier).state =
           resultado.promocionPropuesta;
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
+      invalidateRecordatorios(ref.invalidate);
       if (!context.mounted) return;
       _mostrarMensaje(context, 'Turno marcado como ausente');
     } catch (e) {
@@ -150,6 +161,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     try {
       await ref.read(markTurnoAtendidoUseCaseProvider).call(turno.id);
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
+      invalidateRecordatorios(ref.invalidate);
       if (!context.mounted) return;
 
       final abrirConsulta = await showDialog<bool>(
@@ -187,14 +199,68 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     );
     if (resultado != null) {
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
+      invalidateRecordatorios(ref.invalidate);
+    }
+  }
+
+  Future<void> _recordar(
+    BuildContext context,
+    WidgetRef ref,
+    Alerta alerta,
+  ) async {
+    try {
+      final abierto = await ref.read(abrirWhatsAppUseCaseProvider).call(alerta);
+      if (!context.mounted) return;
+
+      if (!abierto) {
+        _mostrarMensaje(
+          context,
+          'No se pudo abrir WhatsApp. El recordatorio sigue pendiente.',
+        );
+        return;
+      }
+
+      await ref.read(marcarAlertaGestionadaUseCaseProvider).call(alerta);
+      invalidateRecordatorios(ref.invalidate);
+      if (!context.mounted) return;
+      _mostrarMensaje(
+        context,
+        'WhatsApp abierto. Recordatorio marcado como gestionado.',
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      _mostrarMensaje(context, 'No se pudo recordar el turno: $e');
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mascotaNombre =
-        ref.watch(mascotaByIdProvider(turno.mascotaId)).valueOrNull?.nombre ??
-            turno.mascotaId;
+    final mascotaAsync = ref.watch(mascotaByIdProvider(turno.mascotaId));
+    final mascota = mascotaAsync.valueOrNull;
+    final propietarioAsync = mascota == null
+        ? null
+        : ref.watch(getPropietarioByIdProvider(mascota.propietarioId));
+    final propietario = propietarioAsync?.valueOrNull;
+
+    final alertaRecordatorio = mascota == null || propietario == null
+        ? null
+        : Alerta(
+            clave: '${TipoAlerta.turno.name}:${turno.id}:'
+                '${turno.fechaHoraInicio.toIso8601String()}',
+            tipo: TipoAlerta.turno,
+            mascotaId: mascota.id,
+            mascotaNombre: mascota.nombre,
+            propietarioId: propietario.id,
+            propietarioNombre: propietario.nombre,
+            fechaEvento: turno.fechaHoraInicio,
+            motivo: turno.motivo,
+            telefonoRaw: propietario.telefono,
+          );
+    final telefonoValido = alertaRecordatorio != null &&
+        const NormalizarTelefonoUseCase()
+            .validarTelefono(alertaRecordatorio.telefonoRaw);
+
+    final mascotaNombre = mascota?.nombre ?? turno.mascotaId;
     final veterinarioNombre = ref
             .watch(veterinarioByIdProvider(turno.veterinarioId))
             .valueOrNull
@@ -273,13 +339,32 @@ class _TurnoDetalleContenido extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: VeteSpacing.lg),
-        _buildAcciones(context, ref),
+        _buildAcciones(
+          context,
+          ref,
+          alertaRecordatorio: alertaRecordatorio,
+          telefonoValido: telefonoValido,
+        ),
       ],
     );
   }
 
-  Widget _buildAcciones(BuildContext context, WidgetRef ref) {
+  Widget _buildAcciones(
+    BuildContext context,
+    WidgetRef ref, {
+    required Alerta? alertaRecordatorio,
+    required bool telefonoValido,
+  }) {
     final acciones = <Widget>[
+      if (_puedeRecordar)
+        OutlinedButton.icon(
+          key: const Key('btn_recordar_whatsapp'),
+          onPressed: telefonoValido && alertaRecordatorio != null
+              ? () => _recordar(context, ref, alertaRecordatorio)
+              : null,
+          icon: const Icon(Icons.chat_outlined),
+          label: const Text('Recordar por WhatsApp'),
+        ),
       if (_puedeConfirmar)
         FilledButton.icon(
           key: const Key('btn_confirmar_turno'),
@@ -330,7 +415,15 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     return Wrap(
       spacing: VeteSpacing.sm,
       runSpacing: VeteSpacing.sm,
-      children: acciones,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ...acciones,
+        if (_puedeRecordar && !telefonoValido)
+          const Text(
+            'Sin teléfono válido para WhatsApp',
+            key: Key('turno_sin_telefono_valido'),
+          ),
+      ],
     );
   }
 }

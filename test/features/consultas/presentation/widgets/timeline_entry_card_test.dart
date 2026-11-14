@@ -14,6 +14,8 @@ Consulta _makeConsulta({
   String motivo = 'Vacuna anual',
   String veterinario = 'Dr. Smith',
   TipoEvento tipoEvento = TipoEvento.consultaGeneral,
+  String? nombreVacuna,
+  DateTime? fechaVencimientoVacuna,
 }) {
   return Consulta(
     id: id,
@@ -26,6 +28,8 @@ Consulta _makeConsulta({
     activa: true,
     fechaAlta: DateTime(2026, 8, 6),
     tipoEvento: tipoEvento,
+    nombreVacuna: nombreVacuna,
+    fechaVencimientoVacuna: fechaVencimientoVacuna,
   );
 }
 
@@ -128,6 +132,114 @@ void main() {
         );
 
         expect(find.text('Consulta General'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show nombreVacuna instead of motivo for vacunacion (REQ-045)',
+      (tester) async {
+        final consulta = _makeConsulta(
+          tipoEvento: TipoEvento.vacunacion,
+          motivo: 'Control anual',
+          nombreVacuna: 'Rabia',
+        );
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(consulta: consulta, onTap: () {}),
+          ),
+        );
+
+        expect(find.text('Rabia'), findsOneWidget);
+        expect(find.text('Control anual'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should fall back to motivo when nombreVacuna is blank',
+      (tester) async {
+        final consulta = _makeConsulta(
+          tipoEvento: TipoEvento.vacunacion,
+          motivo: 'Antirrábica',
+          nombreVacuna: '   ',
+        );
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(consulta: consulta, onTap: () {}),
+          ),
+        );
+
+        expect(find.text('Antirrábica'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show estado de dosis for vacunacion (REQ-045)',
+      (tester) async {
+        final consulta = _makeConsulta(
+          tipoEvento: TipoEvento.vacunacion,
+          nombreVacuna: 'Rabia',
+          fechaVencimientoVacuna: DateTime(2026, 8, 20),
+        );
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(
+              consulta: consulta,
+              now: DateTime(2026, 8, 6),
+              onTap: () {},
+            ),
+          ),
+        );
+
+        expect(find.text('Próxima'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should mark vencida dose for vacunacion',
+      (tester) async {
+        final consulta = _makeConsulta(
+          tipoEvento: TipoEvento.vacunacion,
+          nombreVacuna: 'Rabia',
+          fechaVencimientoVacuna: DateTime(2026, 7, 1),
+        );
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(
+              consulta: consulta,
+              now: DateTime(2026, 8, 6),
+              onTap: () {},
+            ),
+          ),
+        );
+
+        expect(find.text('Vencida'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should not show estado de dosis for non-vacunacion events',
+      (tester) async {
+        final consulta = _makeConsulta(
+          tipoEvento: TipoEvento.consultaGeneral,
+          fechaVencimientoVacuna: DateTime(2026, 8, 20),
+        );
+
+        await tester.pumpWidget(
+          wrapWithMaterialApp(
+            TimelineEntryCard(
+              consulta: consulta,
+              now: DateTime(2026, 8, 6),
+              onTap: () {},
+            ),
+          ),
+        );
+
+        expect(find.text('Próxima'), findsNothing);
+        expect(find.text('Sin fecha'), findsNothing);
       },
     );
   });

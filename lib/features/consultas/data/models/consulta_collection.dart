@@ -71,6 +71,9 @@ class ConsultaCollection extends HiveObject {
   @HiveField(20)
   final DateTime? fechaVencimientoDesparasitacion;
 
+  @HiveField(21)
+  final String? nombreVacuna;
+
   ConsultaCollection({
     required this.id,
     required this.mascotaId,
@@ -93,6 +96,7 @@ class ConsultaCollection extends HiveObject {
     this.protocoloAnestesia,
     this.productoDesparasitante,
     this.fechaVencimientoDesparasitacion,
+    this.nombreVacuna,
   });
 
   /// Serializa a Map para JSON
@@ -120,6 +124,7 @@ class ConsultaCollection extends HiveObject {
       'productoDesparasitante': productoDesparasitante,
       'fechaVencimientoDesparasitacion':
           fechaVencimientoDesparasitacion?.toIso8601String(),
+      'nombreVacuna': nombreVacuna,
     };
   }
 
@@ -159,6 +164,7 @@ class ConsultaCollection extends HiveObject {
           map['fechaVencimientoDesparasitacion'] != null
               ? DateTime.parse(map['fechaVencimientoDesparasitacion'] as String)
               : null,
+      nombreVacuna: map['nombreVacuna'] as String?,
     );
   }
 
@@ -189,6 +195,7 @@ class ConsultaCollection extends HiveObject {
       fechaAlta: entity.fechaAlta,
       fechaBaja: entity.fechaBaja,
       tipoEvento: entity.tipoEvento.toJson(),
+      nombreVacuna: entity.nombreVacuna,
       loteVacuna: entity.loteVacuna,
       fechaVencimientoVacuna: entity.fechaVencimientoVacuna,
       protocoloAnestesia: entity.protocoloAnestesia,
@@ -216,6 +223,7 @@ class ConsultaCollection extends HiveObject {
       fechaAlta: fechaAlta,
       fechaBaja: fechaBaja,
       tipoEvento: TipoEventoExtension.fromJson(tipoEvento),
+      nombreVacuna: nombreVacuna,
       loteVacuna: loteVacuna,
       fechaVencimientoVacuna: fechaVencimientoVacuna,
       protocoloAnestesia: protocoloAnestesia,

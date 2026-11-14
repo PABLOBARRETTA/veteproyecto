@@ -23,6 +23,7 @@ extension ConsultaStatusX on ConsultaEstado {
     'veterinario',
     'adjuntos',
     'tipoEvento',
+    'nombreVacuna',
     'loteVacuna',
     'fechaVencimientoVacuna',
     'protocoloAnestesia',

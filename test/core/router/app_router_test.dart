@@ -8,6 +8,10 @@ import 'package:veteproyecto/features/mascotas/domain/usecases/mascotas_query.da
 import 'package:veteproyecto/features/mascotas/presentation/pages/mascotas_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
+import 'package:veteproyecto/features/recordatorios/presentation/pages/recordatorios_page.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
@@ -78,6 +82,20 @@ class _FakeListaEsperaRepository implements IListaEsperaRepository {
   Future<void> cancelar(String id) async {}
 }
 
+Alerta _alerta(String clave) {
+  return Alerta(
+    clave: clave,
+    tipo: TipoAlerta.turno,
+    mascotaId: 'm1',
+    mascotaNombre: 'Luna',
+    propietarioId: 'p1',
+    propietarioNombre: 'Ana Pérez',
+    fechaEvento: DateTime(2026, 11, 12, 10, 30),
+    motivo: 'Control anual',
+    telefonoRaw: '+54 9 11 1234-5678',
+  );
+}
+
 void main() {
   group('appRouter — ruta de edición de propietario (REQ-002)', () {
     test('resuelve /propietarios/:id/editar con el id como path parameter', () {
@@ -127,6 +145,7 @@ void main() {
             propietariosListProvider.overrideWith(
               (ref) async => const <Propietario>[],
             ),
+            alertasProvider.overrideWith((ref) async => const <Alerta>[]),
             turnosRepositoryProvider.overrideWithValue(_FakeTurnosRepository()),
             veterinariosRepositoryProvider
                 .overrideWithValue(_FakeVeterinariosRepository()),
@@ -166,6 +185,82 @@ void main() {
       expect(match.error, isNull);
       expect(match.fullPath, '/agenda/:id');
       expect(match.pathParameters['id'], 'abc-123');
+    });
+  });
+
+  group('appRouter — recordatorios (REQ-003)', () {
+    test('resuelve /recordatorios sin error', () {
+      final match = appRouter.configuration.findMatch(
+        Uri.parse('/recordatorios'),
+      );
+
+      expect(match.error, isNull);
+      expect(match.fullPath, '/recordatorios');
+    });
+
+    test('resuelve /recordatorios/configuracion sin error', () {
+      final match = appRouter.configuration.findMatch(
+        Uri.parse('/recordatorios/configuracion'),
+      );
+
+      expect(match.error, isNull);
+      expect(match.fullPath, '/recordatorios/configuracion');
+    });
+
+    testWidgets(
+        'el badge muestra la cantidad de alertas y navega a /recordatorios',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            mascotasPagedProvider.overrideWith(
+              (ref, query) async =>
+                  queryMascotas(mascotas: const [], query: query),
+            ),
+            propietariosListProvider.overrideWith(
+              (ref) async => const <Propietario>[],
+            ),
+            alertasProvider.overrideWith(
+              (ref) async => [_alerta('turno:1'), _alerta('turno:2')],
+            ),
+            turnosRepositoryProvider.overrideWithValue(_FakeTurnosRepository()),
+            veterinariosRepositoryProvider
+                .overrideWithValue(_FakeVeterinariosRepository()),
+            listaEsperaRepositoryProvider
+                .overrideWithValue(_FakeListaEsperaRepository()),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            routerConfig: appRouter,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final badge = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('2'),
+      );
+      expect(badge, findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Recordatorios'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.routeInformationProvider.value.uri.path,
+        '/recordatorios',
+      );
+      expect(find.byType(RecordatoriosPage), findsOneWidget);
     });
   });
 }

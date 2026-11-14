@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 
 void main() {
   group('Consulta Entity', () {
@@ -193,6 +194,47 @@ void main() {
       final copy = base.copyWith(clearFechaVencimientoDesparasitacion: true);
 
       expect(copy.fechaVencimientoDesparasitacion, isNull);
+    });
+  });
+
+  group('Consulta nombreVacuna (REQ-001)', () {
+    final base = Consulta(
+      id: 'vacunacion-id',
+      mascotaId: 'mascota-456',
+      fechaConsulta: DateTime(2026, 8, 5),
+      motivo: 'Vacunación anual',
+      veterinario: 'Dr. García',
+      adjuntos: const [],
+      estado: ConsultaEstado.pendiente,
+      activa: true,
+      fechaAlta: DateTime(2026, 8, 5),
+      tipoEvento: TipoEvento.vacunacion,
+      nombreVacuna: 'Rabia',
+    );
+
+    test('should keep nombreVacuna via create()', () {
+      final consulta = Consulta.create(
+        mascotaId: 'mascota-456',
+        fechaConsulta: DateTime(2026, 8, 5),
+        motivo: 'Vacunación anual',
+        veterinario: 'Dr. García',
+        tipoEvento: TipoEvento.vacunacion,
+        nombreVacuna: 'Rabia',
+      );
+
+      expect(consulta.nombreVacuna, 'Rabia');
+    });
+
+    test('should preserve nombreVacuna when copyWith does not mention it', () {
+      final copy = base.copyWith(motivo: 'Control');
+
+      expect(copy.nombreVacuna, 'Rabia');
+    });
+
+    test('should replace nombreVacuna with copyWith', () {
+      final copy = base.copyWith(nombreVacuna: 'Moquillo');
+
+      expect(copy.nombreVacuna, 'Moquillo');
     });
   });
 }

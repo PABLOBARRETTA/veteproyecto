@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/widgets/vacunacion_tab.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
@@ -126,7 +127,7 @@ class MascotaDetailPage extends ConsumerWidget {
             ],
           ),
           body: DefaultTabController(
-            length: 2,
+            length: 3,
             child: Column(
               children: [
                 MascotaDetailHeader(mascota: mascota),
@@ -134,6 +135,7 @@ class MascotaDetailPage extends ConsumerWidget {
                   tabs: [
                     Tab(text: 'Información'),
                     Tab(text: 'Historia Clínica'),
+                    Tab(text: 'Vacunación'),
                   ],
                 ),
                 Expanded(
@@ -189,6 +191,9 @@ class MascotaDetailPage extends ConsumerWidget {
                         ),
                       ),
                       HistoriaClinicaPage(
+                        mascotaId: mascota.id,
+                      ),
+                      VacunacionTab(
                         mascotaId: mascota.id,
                       ),
                     ],

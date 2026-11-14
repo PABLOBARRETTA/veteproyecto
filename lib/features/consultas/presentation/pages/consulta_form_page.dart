@@ -12,6 +12,7 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/extensions/consulta_status_x.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 
 class ConsultaFormPage extends ConsumerStatefulWidget {
   final String mascotaId;
@@ -35,6 +36,7 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   late final TextEditingController _tratamientoController;
   late final TextEditingController _observacionesController;
   late final TextEditingController _veterinarioController;
+  late final TextEditingController _nombreVacunaController;
   late final TextEditingController _loteVacunaController;
   late final TextEditingController _protocoloAnestesiaController;
   late final TextEditingController _productoDesparasitanteController;
@@ -45,6 +47,7 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   late DateTime _fechaConsulta;
   DateTime? _proximaCita;
   DateTime? _fechaVencimientoVacuna;
+  String? _fechaVencimientoVacunaError;
   DateTime? _fechaVencimientoDesparasitacion;
   String? _fechaVencimientoDesparasitacionError;
   List<AttachmentFile> _adjuntos = [];
@@ -74,6 +77,8 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _observacionesController =
         TextEditingController(text: c?.observaciones ?? '');
     _veterinarioController = TextEditingController(text: c?.veterinario ?? '');
+    _nombreVacunaController =
+        TextEditingController(text: c?.nombreVacuna ?? '');
     _loteVacunaController = TextEditingController(text: c?.loteVacuna ?? '');
     _protocoloAnestesiaController =
         TextEditingController(text: c?.protocoloAnestesia ?? '');
@@ -96,6 +101,7 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _tratamientoController.dispose();
     _observacionesController.dispose();
     _veterinarioController.dispose();
+    _nombreVacunaController.dispose();
     _loteVacunaController.dispose();
     _protocoloAnestesiaController.dispose();
     _productoDesparasitanteController.dispose();
@@ -111,12 +117,25 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
         : 'Debe ser posterior a la fecha de consulta';
   }
 
+  String? _validarFechaVencimientoVacuna() {
+    if (_tipoEvento != TipoEvento.vacunacion) return null;
+    final fecha = _fechaVencimientoVacuna;
+    if (fecha == null) return null;
+    return fecha.isAfter(_fechaConsulta)
+        ? null
+        : 'Debe ser posterior a la fecha de consulta';
+  }
+
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final vacunaError = _validarFechaVencimientoVacuna();
     final refuerzoError = _validarFechaVencimientoDesparasitacion();
-    if (refuerzoError != null) {
-      setState(() => _fechaVencimientoDesparasitacionError = refuerzoError);
+    if (vacunaError != null || refuerzoError != null) {
+      setState(() {
+        _fechaVencimientoVacunaError = vacunaError;
+        _fechaVencimientoDesparasitacionError = refuerzoError;
+      });
       return;
     }
 
@@ -175,6 +194,10 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       fechaAlta: existing?.fechaAlta ?? DateTime.now(),
       fechaBaja: existing?.fechaBaja,
       tipoEvento: _tipoEvento,
+      nombreVacuna: _tipoEvento == TipoEvento.vacunacion &&
+              _nombreVacunaController.text.trim().isNotEmpty
+          ? _nombreVacunaController.text.trim()
+          : null,
       loteVacuna: _tipoEvento == TipoEvento.vacunacion &&
               _loteVacunaController.text.trim().isNotEmpty
           ? _loteVacunaController.text.trim()
@@ -202,6 +225,7 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
         await repository.create(consulta);
       }
       ref.invalidate(consultasByMascotaProvider(widget.mascotaId));
+      invalidateRecordatorios(ref.invalidate);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
@@ -267,10 +291,12 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                                     _tipoEvento = v;
                                     // Limpiar campos del tipo anterior para no
                                     // persistir datos de otro tipo (REQ-021)
+                                    _nombreVacunaController.clear();
                                     _loteVacunaController.clear();
                                     _protocoloAnestesiaController.clear();
                                     _productoDesparasitanteController.clear();
                                     _fechaVencimientoVacuna = null;
+                                    _fechaVencimientoVacunaError = null;
                                     _fechaVencimientoDesparasitacion = null;
                                     _fechaVencimientoDesparasitacionError =
                                         null;
@@ -307,6 +333,21 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                 Tooltip(
                   message: 'Campo bloqueado en consultas finalizadas',
                   child: TextFormField(
+                    key: const Key('field_nombre_vacuna'),
+                    controller: _nombreVacunaController,
+                    enabled: _isEditable('nombreVacuna'),
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre de Vacuna',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v ?? '').length > 100 ? 'Máximo 100 caracteres' : null,
+                  ),
+                ),
+                const SizedBox(height: VeteSpacing.lg),
+                Tooltip(
+                  message: 'Campo bloqueado en consultas finalizadas',
+                  child: TextFormField(
                     key: const Key('field_lote_vacuna'),
                     controller: _loteVacunaController,
                     enabled: _isEditable('loteVacuna'),
@@ -325,15 +366,25 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                     key: const Key('field_fecha_vencimiento_vacuna'),
                     onTap: _isEditable('fechaVencimientoVacuna')
                         ? () async {
+                            final firstDate =
+                                _fechaConsulta.add(const Duration(days: 1));
+                            final initialDate =
+                                _fechaVencimientoVacuna != null &&
+                                        _fechaVencimientoVacuna!
+                                            .isAfter(_fechaConsulta)
+                                    ? _fechaVencimientoVacuna!
+                                    : firstDate;
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate:
-                                  _fechaVencimientoVacuna ?? DateTime.now(),
-                              firstDate: DateTime(2000),
+                              initialDate: initialDate,
+                              firstDate: firstDate,
                               lastDate: DateTime(2100),
                             );
                             if (picked != null) {
-                              setState(() => _fechaVencimientoVacuna = picked);
+                              setState(() {
+                                _fechaVencimientoVacuna = picked;
+                                _fechaVencimientoVacunaError = null;
+                              });
                             }
                           }
                         : null,
@@ -342,14 +393,17 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                         labelText: 'Fecha de Vencimiento de Vacuna (opcional)',
                         border: const OutlineInputBorder(),
                         enabled: _isEditable('fechaVencimientoVacuna'),
+                        errorText: _fechaVencimientoVacunaError,
                         suffixIcon: _fechaVencimientoVacuna != null &&
                                 _isEditable('fechaVencimientoVacuna')
                             ? IconButton(
                                 key: const Key(
                                     'btn_clear_fecha_vencimiento_vacuna'),
                                 icon: const Icon(Icons.clear),
-                                onPressed: () => setState(
-                                    () => _fechaVencimientoVacuna = null),
+                                onPressed: () => setState(() {
+                                  _fechaVencimientoVacuna = null;
+                                  _fechaVencimientoVacunaError = null;
+                                }),
                               )
                             : null,
                       ),
@@ -486,6 +540,12 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                           if (picked != null) {
                             setState(() {
                               _fechaConsulta = picked;
+                              _fechaVencimientoVacunaError =
+                                  _fechaVencimientoVacuna != null &&
+                                          !_fechaVencimientoVacuna!
+                                              .isAfter(picked)
+                                      ? 'Debe ser posterior a la fecha de consulta'
+                                      : null;
                               if (_fechaVencimientoDesparasitacion != null &&
                                   !_fechaVencimientoDesparasitacion!
                                       .isAfter(picked)) {

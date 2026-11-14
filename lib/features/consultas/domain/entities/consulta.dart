@@ -22,6 +22,7 @@ class Consulta {
   final TipoEvento tipoEvento;
 
   /// Campos opcionales según tipo de evento
+  final String? nombreVacuna;
   final String? loteVacuna;
   final DateTime? fechaVencimientoVacuna;
   final String? protocoloAnestesia;
@@ -45,6 +46,7 @@ class Consulta {
     required this.fechaAlta,
     this.fechaBaja,
     this.tipoEvento = TipoEvento.consultaGeneral,
+    this.nombreVacuna,
     this.loteVacuna,
     this.fechaVencimientoVacuna,
     this.protocoloAnestesia,
@@ -87,6 +89,7 @@ class Consulta {
     List<String>? adjuntos,
     ConsultaEstado? estado,
     TipoEvento? tipoEvento,
+    String? nombreVacuna,
     String? loteVacuna,
     DateTime? fechaVencimientoVacuna,
     String? protocoloAnestesia,
@@ -110,6 +113,7 @@ class Consulta {
       activa: true,
       fechaAlta: DateTime.now(),
       tipoEvento: tipoEvento ?? TipoEvento.consultaGeneral,
+      nombreVacuna: nombreVacuna,
       loteVacuna: loteVacuna,
       fechaVencimientoVacuna: fechaVencimientoVacuna,
       protocoloAnestesia: protocoloAnestesia,
@@ -136,6 +140,7 @@ class Consulta {
     DateTime? fechaAlta,
     DateTime? fechaBaja,
     TipoEvento? tipoEvento,
+    String? nombreVacuna,
     String? loteVacuna,
     DateTime? fechaVencimientoVacuna,
     String? protocoloAnestesia,
@@ -160,6 +165,7 @@ class Consulta {
       fechaAlta: fechaAlta ?? this.fechaAlta,
       fechaBaja: fechaBaja ?? this.fechaBaja,
       tipoEvento: tipoEvento ?? this.tipoEvento,
+      nombreVacuna: nombreVacuna ?? this.nombreVacuna,
       loteVacuna: loteVacuna ?? this.loteVacuna,
       fechaVencimientoVacuna: fechaVencimientoVacuna ?? this.fechaVencimientoVacuna,
       protocoloAnestesia: protocoloAnestesia ?? this.protocoloAnestesia,

@@ -51,16 +51,16 @@ Chain strategy: pending
 
 ## Phase 4: Bandeja (PR 4)
 
-- [ ] 4.1 Crear `alerta_card.dart` (tipo, mascota, propietario, fecha, motivo, vencida).
-- [ ] 4.2 Crear `recordatorios_page.dart`: orden, filtros, estado vacío, acción WhatsApp.
-- [ ] 4.3 Crear `configuracion_recordatorios_page.dart` con rangos validados (REQ-002).
-- [ ] 4.4 Rutas `/recordatorios` y `/recordatorios/configuracion` + `Badge` en `app_router.dart`.
-- [ ] 4.5 Tests de widget: filtros, badge, vacío, teléfono inválido, fallo de apertura.
+- [x] 4.1 Crear `alerta_card.dart` (tipo, mascota, propietario, fecha, motivo, vencida).
+- [x] 4.2 Crear `recordatorios_page.dart`: orden, filtros, estado vacío, acción WhatsApp.
+- [x] 4.3 Crear `configuracion_recordatorios_page.dart` con rangos validados (REQ-002).
+- [x] 4.4 Rutas `/recordatorios` y `/recordatorios/configuracion` + `Badge` en `app_router.dart`.
+- [x] 4.5 Tests de widget: filtros, badge, vacío, teléfono inválido, fallo de apertura.
 
 ## Phase 5: Integración (PR 5)
 
-- [ ] 5.1 Agregar "Recordar por WhatsApp" en `turno_detail_page.dart` (REQ-007).
-- [ ] 5.2 Invalidar `alertasProvider` tras mutaciones de turnos/consultas/config (REQ-012).
-- [ ] 5.3 Integrar `url_launcher`; marcar gestionada solo si `launchUrl(...externalApplication) == true`.
+- [x] 5.1 Agregar "Recordar por WhatsApp" en `turno_detail_page.dart` (REQ-007).
+- [x] 5.2 Invalidar `alertasProvider` tras mutaciones de turnos/consultas/config (REQ-012).
+- [x] 5.3 Integrar `url_launcher`; marcar gestionada solo si `launchUrl(...externalApplication) == true`.
 - [ ] 5.4 Tests de integración: consulta alimenta alerta; gestionar baja badge.
 - [ ] 5.5 Ejecutar `flutter test` y `flutter analyze`; documentar la regla AR en el README.

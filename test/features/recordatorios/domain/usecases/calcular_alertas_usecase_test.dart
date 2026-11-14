@@ -67,6 +67,7 @@ void main() {
     DateTime? vence, {
     String mascotaId = 'm1',
     bool activa = true,
+    String? nombre,
   }) {
     final consulta = Consulta.create(
       mascotaId: mascotaId,
@@ -74,6 +75,7 @@ void main() {
       motivo: 'Vacunación anual',
       veterinario: 'Dr. García',
       tipoEvento: TipoEvento.vacunacion,
+      nombreVacuna: nombre,
       fechaVencimientoVacuna: vence,
     );
     return activa ? consulta : consulta.copyWith(activa: false);
@@ -117,8 +119,17 @@ void main() {
   String claveTurno(String id, DateTime fecha) =>
       'turno:$id:${fecha.toIso8601String()}';
 
-  String claveSanitaria(TipoAlerta tipo, String mascotaId, DateTime fecha) =>
-      '${tipo.name}:$mascotaId:${fecha.toIso8601String()}';
+  String claveSanitaria(
+    TipoAlerta tipo,
+    String mascotaId,
+    DateTime fecha, {
+    String? vacuna,
+  }) {
+    final base = '${tipo.name}:$mascotaId';
+    return vacuna == null
+        ? '$base:${fecha.toIso8601String()}'
+        : '$base:$vacuna:${fecha.toIso8601String()}';
+  }
 
   group('CalcularAlertasUseCase — REQ-001 turnos próximos', () {
     test('turno pendiente dentro de la ventana genera alerta', () {
@@ -287,7 +298,12 @@ void main() {
       expect(alertas.single.fechaEvento, segunda);
       expect(
         alertas.single.clave,
-        claveSanitaria(TipoAlerta.vacunacion, 'm1', segunda),
+        claveSanitaria(
+          TipoAlerta.vacunacion,
+          'm1',
+          segunda,
+          vacuna: 'vacunación anual',
+        ),
       );
     });
 
@@ -311,6 +327,97 @@ void main() {
       );
 
       expect(alertas, isEmpty);
+    });
+  });
+
+  group('CalcularAlertasUseCase — REQ-043 nombre y agrupación por vacuna', () {
+    test('la alerta incluye el nombre de la vacuna', () {
+      final alertas = calcular(
+        consultas: [
+          vacuna(now.add(const Duration(days: 10)), nombre: 'Rabia'),
+        ],
+      );
+
+      expect(alertas, hasLength(1));
+      expect(alertas.single.motivo, contains('Rabia'));
+      expect(alertas.single.motivo, contains('Luna'));
+    });
+
+    test('cae al motivo cuando no hay nombreVacuna', () {
+      final alertas = calcular(
+        consultas: [vacuna(now.add(const Duration(days: 10)))],
+      );
+
+      expect(alertas, hasLength(1));
+      expect(alertas.single.motivo, contains('Vacunación anual'));
+    });
+
+    test('dos vacunas distintas de la misma mascota generan dos alertas', () {
+      final alertas = calcular(
+        consultas: [
+          vacuna(now.add(const Duration(days: 5)), nombre: 'Rabia'),
+          vacuna(now.add(const Duration(days: 8)), nombre: 'Moquillo'),
+        ],
+      );
+
+      expect(alertas, hasLength(2));
+      expect(
+        alertas.any((a) => a.motivo.contains('Rabia')),
+        isTrue,
+      );
+      expect(
+        alertas.any((a) => a.motivo.contains('Moquillo')),
+        isTrue,
+      );
+    });
+
+    test('mismo nombre con distinto casing se agrupa en una sola alerta', () {
+      final segunda = now.add(const Duration(days: 12));
+      final alertas = calcular(
+        consultas: [
+          vacuna(now.add(const Duration(days: 5)), nombre: 'Rabia'),
+          vacuna(segunda, nombre: '  rabia '),
+        ],
+      );
+
+      expect(alertas, hasLength(1));
+      expect(alertas.single.fechaEvento, segunda);
+    });
+
+    test('respeta la clave legacy sin nombre de vacuna', () {
+      final fecha = now.add(const Duration(days: 10));
+
+      final alertas = calcular(
+        consultas: [vacuna(fecha, nombre: 'Rabia')],
+        clavesEnviadas: {
+          claveSanitaria(TipoAlerta.vacunacion, 'm1', fecha),
+        },
+      );
+
+      expect(alertas, isEmpty);
+    });
+
+    test('la deduplicación respeta la vacuna enviada', () {
+      final fechaRabia = now.add(const Duration(days: 5));
+      final fechaMoquillo = now.add(const Duration(days: 6));
+
+      final alertas = calcular(
+        consultas: [
+          vacuna(fechaRabia, nombre: 'Rabia'),
+          vacuna(fechaMoquillo, nombre: 'Moquillo'),
+        ],
+        clavesEnviadas: {
+          claveSanitaria(
+            TipoAlerta.vacunacion,
+            'm1',
+            fechaRabia,
+            vacuna: 'rabia',
+          ),
+        },
+      );
+
+      expect(alertas, hasLength(1));
+      expect(alertas.single.motivo, contains('Moquillo'));
     });
   });
 
