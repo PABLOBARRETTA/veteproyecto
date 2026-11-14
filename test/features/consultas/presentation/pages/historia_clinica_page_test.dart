@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,12 @@ import 'package:veteproyecto/features/consultas/domain/models/attachment_file.da
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/services/historia_clinica_pdf_service.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
 class _FakeStorageMonitor extends StorageMonitor {
   _FakeStorageMonitor()
@@ -27,6 +35,60 @@ class _FakeStorageMonitor extends StorageMonitor {
         message: '',
       );
 }
+
+class _FakePdfService extends HistoriaClinicaPdfService {
+  _FakePdfService({this.fail = false});
+
+  final bool fail;
+  int buildCalls = 0;
+  List<Consulta>? lastEventos;
+
+  @override
+  Future<Uint8List> buildPdf({
+    required Mascota mascota,
+    Propietario? propietario,
+    required List<Consulta> eventos,
+    bool compress = true,
+  }) async {
+    buildCalls++;
+    lastEventos = eventos;
+    if (fail) throw Exception('falla simulada');
+    return Uint8List.fromList(const [1, 2, 3]);
+  }
+
+  @override
+  Future<void> shareOrPrint(
+    Uint8List bytes, {
+    required String fileName,
+  }) async {}
+}
+
+Mascota _makeMascota() => Mascota(
+      id: 'mascota-1',
+      nombre: 'Firuláis',
+      especie: Especie.perro,
+      sexo: Sexo.macho,
+      propietarioId: 'prop-1',
+      fechaAlta: DateTime(2024, 1, 1),
+    );
+
+Propietario _makePropietario() => Propietario(
+      id: 'prop-1',
+      nombre: 'Ana',
+      apellido: 'Gómez',
+      telefono: '1155555555',
+      fechaAlta: DateTime(2024, 1, 1),
+    );
+
+List<Override> _exportOverrides(_FakePdfService service) => [
+      historiaClinicaPdfServiceProvider.overrideWithValue(service),
+      mascotaByIdProvider('mascota-1').overrideWith(
+        (ref) async => _makeMascota(),
+      ),
+      getPropietarioByIdProvider('prop-1').overrideWith(
+        (ref) async => _makePropietario(),
+      ),
+    ];
 
 Consulta _makeConsulta({
   String id = 'test-1',
@@ -365,6 +427,127 @@ void main() {
         expect(find.text('Uno'), findsOneWidget);
         expect(find.text('Dos'), findsOneWidget);
         expect(find.textContaining('No hay eventos'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should export filtered consultas (REQ-025)',
+      (tester) async {
+        final service = _FakePdfService();
+        final consultas = [
+          _makeConsulta(
+            id: 'a',
+            fecha: DateTime(2024, 5, 10),
+            motivo: 'Consulta Martínez',
+            veterinario: 'Dra. Martínez',
+            tipoEvento: TipoEvento.vacunacion,
+          ),
+          _makeConsulta(
+            id: 'b',
+            fecha: DateTime(2024, 5, 11),
+            motivo: 'Consulta García',
+            veterinario: 'Dr. García',
+            tipoEvento: TipoEvento.vacunacion,
+          ),
+          _makeConsulta(
+            id: 'c',
+            fecha: DateTime(2024, 5, 12),
+            motivo: 'Cirugía Martínez',
+            veterinario: 'Dra. Martínez',
+            tipoEvento: TipoEvento.cirugia,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ..._exportOverrides(service),
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => consultas,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const Scaffold(
+                body: HistoriaClinicaPage(mascotaId: 'mascota-1'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('filtro_tipo_evento')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Vacunación').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_exportar_pdf')));
+        await tester.pumpAndSettle();
+
+        expect(service.buildCalls, 1);
+        expect(service.lastEventos, hasLength(2));
+        expect(
+          service.lastEventos!.every(
+            (c) => c.tipoEvento == TipoEvento.vacunacion,
+          ),
+          isTrue,
+        );
+        expect(
+          find.byKey(const Key('snackbar_error_export_pdf')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'should show snackbar on export error and preserve filters/page',
+      (tester) async {
+        final service = _FakePdfService(fail: true);
+        final consultas = List.generate(
+          25,
+          (i) => _makeConsulta(
+            id: '$i',
+            fecha: DateTime(2024, 1, 1).add(Duration(days: i)),
+            motivo: 'Evento $i',
+            veterinario: 'Dr. Smith',
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ..._exportOverrides(service),
+              consultasByMascotaProvider('mascota-1').overrideWith(
+                (ref) async => consultas,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const Scaffold(
+                body: HistoriaClinicaPage(mascotaId: 'mascota-1'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_pagina_siguiente')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('21-25 de 25'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('btn_exportar_pdf')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('snackbar_error_export_pdf')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Error al exportar el PDF'), findsOneWidget);
+
+        // El estado de la pantalla se conserva tras la falla.
+        expect(find.textContaining('21-25 de 25'), findsOneWidget);
+        expect(find.text('Evento 4'), findsOneWidget);
+        expect(find.text('Evento 24'), findsNothing);
       },
     );
   });

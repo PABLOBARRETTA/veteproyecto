@@ -3,42 +3,34 @@ import 'package:veteproyecto/core/services/pdf_validation_service.dart';
 
 void main() {
   group('PdfValidationService', () {
-    test('should accept PDF <= 2MB', () {
-      // Arrange
-      final validSize = 1 * 1024 * 1024; // 1MB
-      
-      // Act & Assert
+    test('should accept PDF exactly at the 2MB boundary', () {
       expect(
-        () => PdfValidationService.validateSize(validSize),
+        () => PdfValidationService.validateSize(
+          PdfValidationService.maxPdfSizeBytes,
+        ),
         returnsNormally,
       );
     });
-    
-    test('should reject PDF > 2MB', () {
-      // Arrange
-      final invalidSize = 3 * 1024 * 1024; // 3MB
-      
-      // Act & Assert
+
+    test('should reject 2MB + 1 byte', () {
       expect(
-        () => PdfValidationService.validateSize(invalidSize),
+        () => PdfValidationService.validateSize(
+          PdfValidationService.maxPdfSizeBytes + 1,
+        ),
         throwsA(isA<PdfSizeException>()),
       );
     });
-    
-    test('should throw with correct error message', () {
-      // Arrange
-      final invalidSize = (2.5 * 1024 * 1024).toInt(); // 2.5MB
-      
-      // Act & Assert
+
+    test('should throw with the centralized base message', () {
       try {
-        PdfValidationService.validateSize(invalidSize);
+        PdfValidationService.validateSize(
+          PdfValidationService.maxPdfSizeBytes + 1,
+        );
         fail('Should have thrown PdfSizeException');
       } catch (e) {
         expect(e, isA<PdfSizeException>());
-        expect(
-          e.toString(),
-          'El PDF supera el límite de 2MB. Por favor, comprima el archivo externamente.',
-        );
+        expect((e as PdfSizeException).message, PdfValidationService.message);
+        expect(e.toString(), PdfValidationService.message);
       }
     });
   });

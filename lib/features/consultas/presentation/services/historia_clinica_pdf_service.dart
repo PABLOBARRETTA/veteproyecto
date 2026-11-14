@@ -5,6 +5,11 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 
@@ -19,6 +24,22 @@ import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart'
 class HistoriaClinicaPdfService {
   /// Nombre de la clínica para la cabecera del documento.
   static const String clinicName = 'Vete Proyecto';
+
+  /// Reloj inyectable para tests deterministas (default: [DateTime.now]).
+  final DateTime Function() now;
+
+  /// Ventana de anticipación (días) para calcular el estado de dosis.
+  final int diasAnticipacion;
+
+  final CalcularEstadoDosisUseCase _calcularEstadoDosis;
+
+  HistoriaClinicaPdfService({
+    DateTime Function()? now,
+    this.diasAnticipacion = 30,
+    CalcularEstadoDosisUseCase calcularEstadoDosis =
+        const CalcularEstadoDosisUseCase(),
+  })  : now = now ?? DateTime.now,
+        _calcularEstadoDosis = calcularEstadoDosis;
 
   /// Genera los bytes del PDF con la ficha e historia clínica.
   ///
@@ -57,9 +78,59 @@ class HistoriaClinicaPdfService {
   }
 
   String fileNameFor(Mascota mascota) {
-    final fecha = DateFormat('yyyyMMdd').format(DateTime.now());
+    final fecha = DateFormat('yyyyMMdd').format(now());
     final nombre = mascota.nombre.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
     return 'historia_clinica_${nombre}_$fecha.pdf';
+  }
+
+  /// Detalle clínico legible de un evento, sin layout (REQ-028).
+  ///
+  /// Puro y público para testear el contenido sin parsear el PDF: incluye
+  /// los campos clínicos de v1 (vacuna, próxima dosis, desparasitación) y
+  /// el estado de dosis calculado con [CalcularEstadoDosisUseCase].
+  List<String> detalleEvento(Consulta consulta) {
+    final fechaFmt = DateFormat('dd/MM/yyyy');
+
+    final detalles = <String>[
+      'Veterinario: ${consulta.veterinario}',
+      if (consulta.sintomas != null && consulta.sintomas!.isNotEmpty)
+        'Síntomas: ${consulta.sintomas}',
+      if (consulta.diagnostico != null && consulta.diagnostico!.isNotEmpty)
+        'Diagnóstico: ${consulta.diagnostico}',
+      if (consulta.tratamiento != null && consulta.tratamiento!.isNotEmpty)
+        'Tratamiento: ${consulta.tratamiento}',
+      if (consulta.observaciones != null && consulta.observaciones!.isNotEmpty)
+        'Observaciones: ${consulta.observaciones}',
+      if (consulta.nombreVacuna != null && consulta.nombreVacuna!.isNotEmpty)
+        'Vacuna: ${consulta.nombreVacuna}',
+      if (consulta.loteVacuna != null && consulta.loteVacuna!.isNotEmpty)
+        'Lote de vacuna: ${consulta.loteVacuna}',
+      if (consulta.fechaVencimientoVacuna != null)
+        'Próxima dosis: ${fechaFmt.format(consulta.fechaVencimientoVacuna!)}',
+      if (consulta.tipoEvento == TipoEvento.vacunacion)
+        'Estado de dosis: ${_estadoDosis(consulta).label}',
+      if (consulta.protocoloAnestesia != null &&
+          consulta.protocoloAnestesia!.isNotEmpty)
+        'Protocolo de anestesia: ${consulta.protocoloAnestesia}',
+      if (consulta.productoDesparasitante != null &&
+          consulta.productoDesparasitante!.isNotEmpty)
+        'Producto desparasitante: ${consulta.productoDesparasitante}',
+      if (consulta.fechaVencimientoDesparasitacion != null)
+        'Vencimiento de desparasitación: '
+            '${fechaFmt.format(consulta.fechaVencimientoDesparasitacion!)}',
+      if (consulta.proximaCita != null)
+        'Próxima cita: ${fechaFmt.format(consulta.proximaCita!)}',
+    ];
+
+    return detalles;
+  }
+
+  EstadoDosis _estadoDosis(Consulta consulta) {
+    return _calcularEstadoDosis(
+      proximaDosis: consulta.fechaVencimientoVacuna,
+      now: now(),
+      diasAnticipacion: diasAnticipacion,
+    );
   }
 
   pw.Widget _buildHeader() {
@@ -82,7 +153,7 @@ class HistoriaClinicaPdfService {
           pw.SizedBox(height: 4),
           pw.Text(
             'Historia Clínica — Generada el '
-            '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())}',
+            '${DateFormat('dd/MM/yyyy HH:mm').format(now())}',
             style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
           ),
         ],
@@ -93,8 +164,8 @@ class HistoriaClinicaPdfService {
   pw.Widget _buildPacienteSection(Mascota mascota, Propietario? propietario) {
     final rows = <pw.Widget>[
       _dato('Paciente', mascota.nombre),
-      _dato('Especie', mascota.especie.name),
-      _dato('Sexo', mascota.sexo.name),
+      _dato('Especie', mascota.especie.displayName),
+      _dato('Sexo', mascota.sexo.displayName),
       if (mascota.raza != null && mascota.raza!.isNotEmpty)
         _dato('Raza', mascota.raza!),
       if (mascota.ageDescription != null)
@@ -150,30 +221,7 @@ class HistoriaClinicaPdfService {
 
   pw.Widget _buildEventoCard(Consulta c) {
     final fecha = DateFormat('dd/MM/yyyy').format(c.fechaConsulta);
-
-    final detalles = <String>[
-      'Veterinario: ${c.veterinario}',
-      if (c.sintomas != null && c.sintomas!.isNotEmpty)
-        'Síntomas: ${c.sintomas}',
-      if (c.diagnostico != null && c.diagnostico!.isNotEmpty)
-        'Diagnóstico: ${c.diagnostico}',
-      if (c.tratamiento != null && c.tratamiento!.isNotEmpty)
-        'Tratamiento: ${c.tratamiento}',
-      if (c.observaciones != null && c.observaciones!.isNotEmpty)
-        'Observaciones: ${c.observaciones}',
-      if (c.loteVacuna != null && c.loteVacuna!.isNotEmpty)
-        'Lote de vacuna: ${c.loteVacuna}',
-      if (c.fechaVencimientoVacuna != null)
-        'Vencimiento de vacuna: '
-            '${DateFormat('dd/MM/yyyy').format(c.fechaVencimientoVacuna!)}',
-      if (c.protocoloAnestesia != null && c.protocoloAnestesia!.isNotEmpty)
-        'Protocolo de anestesia: ${c.protocoloAnestesia}',
-      if (c.productoDesparasitante != null &&
-          c.productoDesparasitante!.isNotEmpty)
-        'Producto desparasitante: ${c.productoDesparasitante}',
-      if (c.proximaCita != null)
-        'Próxima cita: ${DateFormat('dd/MM/yyyy').format(c.proximaCita!)}',
-    ];
+    final detalles = detalleEvento(c);
 
     return pw.Container(
       width: double.infinity,
@@ -197,7 +245,7 @@ class HistoriaClinicaPdfService {
                 ),
               ),
               pw.Text(
-                '${c.tipoEvento.name} · ${c.estado.name}',
+                '${c.tipoEvento.label} · ${c.estado.label}',
                 style: pw.TextStyle(
                   fontSize: 10,
                   fontWeight: pw.FontWeight.bold,

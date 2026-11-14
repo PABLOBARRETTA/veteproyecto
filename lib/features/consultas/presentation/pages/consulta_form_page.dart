@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
+import 'package:veteproyecto/core/services/pdf_validation_service.dart';
 import 'package:veteproyecto/core/services/storage_monitor.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
@@ -139,16 +140,18 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       return;
     }
 
-    // Safety gate 1: per-file PDF size limit (2MB) — defense in depth,
-    // mirrors the check already done at pick-time inside VeteFilePicker.
+    // Safety gate 1: per-file PDF size limit — defense in depth, mirrors the
+    // check already done at pick-time. Delega en la fuente única (REQ-027)
+    // y conserva el nombre del archivo en el mensaje.
     for (final file in _adjuntos) {
-      if (file.type == AttachmentType.pdf && file.sizeBytes > 2 * 1024 * 1024) {
+      if (file.type != AttachmentType.pdf) continue;
+      try {
+        PdfValidationService.validateSize(file.sizeBytes);
+      } on PdfSizeException catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                'El PDF "${file.filename}" supera el límite de 2MB.',
-              ),
+              content: Text('${e.message} (Archivo: ${file.filename})'),
             ),
           );
         }

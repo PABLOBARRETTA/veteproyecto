@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:veteproyecto/core/services/image_compression_service.dart';
+import 'package:veteproyecto/core/services/pdf_validation_service.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_spacing.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
@@ -98,10 +99,11 @@ class _VeteFilePickerState extends State<VeteFilePicker> {
         int sizeBytes;
 
         if (ext == 'pdf') {
-          // Validate PDF size
-          if (bytes.length > 2 * 1024 * 1024) {
-            _showError(
-                'El PDF supera el límite de 2MB. Por favor, comprima el archivo externamente.');
+          // Validate PDF size (fuente única: PdfValidationService, REQ-027)
+          try {
+            PdfValidationService.validateSize(bytes.length);
+          } on PdfSizeException catch (e) {
+            _showError(e.message);
             continue;
           }
           base64Data = base64Encode(bytes);

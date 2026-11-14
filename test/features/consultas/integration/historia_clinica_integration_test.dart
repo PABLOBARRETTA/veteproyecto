@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
 import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
+import 'package:veteproyecto/core/services/pdf_validation_service.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/data/models/consulta_collection.dart';
@@ -293,7 +294,10 @@ void main() {
 
       await _tapGuardar(tester);
 
-      expect(find.textContaining('supera el límite de 2MB'), findsOneWidget);
+      expect(
+        find.textContaining(PdfValidationService.message),
+        findsOneWidget,
+      );
 
       final persisted = consultasBox.values
           .map((m) => ConsultaCollection.fromMap(Map<String, dynamic>.from(m)))
