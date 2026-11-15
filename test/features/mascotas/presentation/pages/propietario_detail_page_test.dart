@@ -190,6 +190,7 @@ void main() {
       );
 
       await tester.pumpAndSettle();
+      expect(find.text('Detalle Cliente'), findsOneWidget);
       expect(find.text('12345678'), findsOneWidget);
       expect(find.text('Calle Falsa 123'), findsOneWidget);
     });
@@ -518,7 +519,7 @@ void main() {
 
         expect(fakeDelete.deletedId, 'prop-1');
         expect(
-          find.text('Propietario dado de baja correctamente'),
+          find.text('Cliente dado de baja correctamente'),
           findsOneWidget,
         );
         expect(fetchCount, greaterThanOrEqualTo(2));
@@ -601,7 +602,7 @@ void main() {
 
         expect(fakeReactivate.reactivatedId, 'prop-1');
         expect(
-          find.text('Propietario reactivado exitosamente'),
+          find.text('Cliente reactivado exitosamente'),
           findsOneWidget,
         );
         expect(fetchCount, greaterThanOrEqualTo(2));
@@ -693,7 +694,7 @@ void main() {
       await tester.tap(find.text('abrir detalle'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Propietario no encontrado'), findsOneWidget);
+      expect(find.text('Cliente no encontrado'), findsOneWidget);
 
       await tester.tap(find.text('Volver'));
       await tester.pumpAndSettle();

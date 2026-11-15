@@ -112,7 +112,7 @@ void main() {
 
       await _openEditForm(tester, fake);
 
-      expect(find.text('Editar Propietario'), findsOneWidget);
+      expect(find.text('Editar Cliente'), findsOneWidget);
       expect(find.text('Juan'), findsOneWidget);
       expect(find.text('Pérez'), findsOneWidget);
       expect(find.text('12345678'), findsOneWidget);
@@ -121,9 +121,9 @@ void main() {
       expect(find.text('Calle Falsa 123'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField).first, 'Juana');
-      await tester.ensureVisible(find.text('Guardar Propietario'));
+      await tester.ensureVisible(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar Propietario'));
+      await tester.tap(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
 
       expect(fake.updated, isNotNull);
@@ -137,7 +137,7 @@ void main() {
       expect(fake.updated!.fechaAlta, _original.fechaAlta);
       expect(fake.updated!.estado, _original.estado);
       expect(
-        find.text('Propietario actualizado exitosamente'),
+        find.text('Cliente actualizado exitosamente'),
         findsOneWidget,
       );
     });
@@ -150,9 +150,9 @@ void main() {
       await _openEditForm(tester, fake);
 
       await tester.enterText(find.byType(TextFormField).first, '');
-      await tester.ensureVisible(find.text('Guardar Propietario'));
+      await tester.ensureVisible(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar Propietario'));
+      await tester.tap(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
 
       expect(find.text('El nombre es obligatorio'), findsOneWidget);
@@ -167,9 +167,9 @@ void main() {
       await _openEditForm(tester, fake);
 
       await tester.enterText(find.byType(TextFormField).at(2), '123');
-      await tester.ensureVisible(find.text('Guardar Propietario'));
+      await tester.ensureVisible(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar Propietario'));
+      await tester.tap(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
 
       expect(
@@ -189,9 +189,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(2), '');
       await tester.enterText(find.byType(TextFormField).at(4), '');
       await tester.enterText(find.byType(TextFormField).at(5), '');
-      await tester.ensureVisible(find.text('Guardar Propietario'));
+      await tester.ensureVisible(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar Propietario'));
+      await tester.tap(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
 
       expect(fake.updated, isNotNull);
@@ -226,14 +226,14 @@ void main() {
       await tester.tap(find.text('abrir formulario'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nuevo Propietario'), findsOneWidget);
+      expect(find.text('Nuevo Cliente'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField).first, 'Ana');
       await tester.enterText(find.byType(TextFormField).at(1), 'Gómez');
       await tester.enterText(find.byType(TextFormField).at(3), '555');
-      await tester.ensureVisible(find.text('Guardar Propietario'));
+      await tester.ensureVisible(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar Propietario'));
+      await tester.tap(find.text('Guardar Cliente'));
       await tester.pumpAndSettle();
 
       expect(fake.created, isNotNull);
@@ -242,7 +242,7 @@ void main() {
       expect(fake.created!.telefono, '555');
       expect(fake.created!.estado, isTrue);
       expect(
-        find.text('Propietario registrado exitosamente'),
+        find.text('Cliente registrado exitosamente'),
         findsOneWidget,
       );
       expect(fetchCount, greaterThanOrEqualTo(2));

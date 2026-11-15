@@ -116,6 +116,7 @@ void main() {
       await tester.pumpWidget(_buildPage(useCase: useCase));
       await tester.pumpAndSettle();
 
+      expect(find.text('Clientes'), findsOneWidget);
       expect(find.text('Propietario 00 Pérez'), findsOneWidget);
       expect(find.text('Propietario 19 Pérez'), findsOneWidget);
       expect(find.text('Propietario 20 Pérez'), findsNothing);
@@ -264,7 +265,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
 
-      expect(find.text('No hay propietarios registrados'), findsOneWidget);
+      expect(find.text('No hay clientes registrados'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Limpiar búsqueda'));
       await tester.pumpAndSettle();
@@ -317,7 +318,7 @@ void main() {
       await tester.pumpWidget(_buildPage(useCase: useCase));
       await tester.pumpAndSettle();
 
-      expect(find.text('No hay propietarios registrados'), findsOneWidget);
+      expect(find.text('No hay clientes registrados'), findsOneWidget);
     });
   });
 }

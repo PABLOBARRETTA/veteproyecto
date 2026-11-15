@@ -11,6 +11,7 @@ import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart'
 import 'package:veteproyecto/features/mascotas/domain/exceptions/propietario_exceptions.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/mascotas/presentation/widgets/historial_visitas_card.dart';
 import 'package:veteproyecto/features/mascotas/presentation/widgets/mascota_info_card.dart';
 
 /// Page that displays detailed information about a specific propietario.
@@ -27,7 +28,7 @@ class PropietarioDetailPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: VeteAppBar(
-        title: 'Detalle Propietario',
+        title: 'Detalle Cliente',
         showLogo: true,
         actions: [
           if (propietario != null)
@@ -89,7 +90,7 @@ class PropietarioDetailPage extends ConsumerWidget {
           ),
         ),
         error: (error, stack) => _ErrorView(
-          message: 'Error al cargar propietario',
+          message: 'Error al cargar cliente',
           onRetry: () => ref.invalidate(getPropietarioByIdProvider(id)),
         ),
         data: (propietario) {
@@ -100,7 +101,7 @@ class PropietarioDetailPage extends ConsumerWidget {
                 children: [
                   const Icon(Icons.search_off, size: 64, color: Colors.grey),
                   SizedBox(height: VeteSpacing.lg),
-                  const Text('Propietario no encontrado'),
+                  const Text('Cliente no encontrado'),
                   SizedBox(height: VeteSpacing.lg),
                   ElevatedButton(
                     onPressed: () => context.pop(),
@@ -123,6 +124,8 @@ class PropietarioDetailPage extends ConsumerWidget {
                 _MascotasAsociadasCard(
                   propietarioId: id,
                 ),
+                SizedBox(height: VeteSpacing.lg),
+                HistorialVisitasCard(propietarioId: id),
                 SizedBox(height: VeteSpacing.lg),
               ],
             ),
@@ -178,7 +181,7 @@ class PropietarioDetailPage extends ConsumerWidget {
 
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Propietario dado de baja correctamente'),
+              content: Text('Cliente dado de baja correctamente'),
               backgroundColor: Colors.green,
             ),
           );
@@ -186,7 +189,7 @@ class PropietarioDetailPage extends ConsumerWidget {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Error al dar de baja el propietario'),
+              content: Text('Error al dar de baja el cliente'),
               backgroundColor: Colors.red,
             ),
           );
@@ -231,7 +234,7 @@ class PropietarioDetailPage extends ConsumerWidget {
 
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Propietario reactivado exitosamente'),
+              content: Text('Cliente reactivado exitosamente'),
               backgroundColor: Colors.green,
             ),
           );
@@ -239,7 +242,7 @@ class PropietarioDetailPage extends ConsumerWidget {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Error al reactivar el propietario'),
+              content: Text('Error al reactivar el cliente'),
               backgroundColor: Colors.red,
             ),
           );

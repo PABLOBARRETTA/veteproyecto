@@ -132,7 +132,7 @@ class _MascotasPageState extends ConsumerState<MascotasPage> {
               key: const Key('mascotas-search-field'),
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Buscar por nombre, ID o propietario...',
+                hintText: 'Buscar por nombre, ID o cliente...',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -158,11 +158,11 @@ class _MascotasPageState extends ConsumerState<MascotasPage> {
                 DropdownButton<String?>(
                   key: const Key('filtro-propietario'),
                   value: _propietarioId,
-                  hint: const Text('Todos los propietarios'),
+                  hint: const Text('Todos los clientes'),
                   items: [
                     const DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('Todos los propietarios'),
+                      child: Text('Todos los clientes'),
                     ),
                     ...propietarios.map(
                       (p) => DropdownMenuItem<String?>(
@@ -231,7 +231,7 @@ class _MascotasPageState extends ConsumerState<MascotasPage> {
 
   String _emptyMessage() {
     if (_propietarioId != null) {
-      return 'No se encontraron mascotas para ese propietario';
+      return 'No se encontraron mascotas para ese cliente';
     }
     if (_searchQuery.isNotEmpty) {
       return 'No se encontraron mascotas con ese nombre';
@@ -247,7 +247,7 @@ class _MascotasPageState extends ConsumerState<MascotasPage> {
       final propietario = propietariosById[_propietarioId];
       final name = propietario != null
           ? '${propietario.nombre} ${propietario.apellido}'
-          : 'propietario seleccionado';
+          : 'cliente seleccionado';
       return 'Mostrando ${result.totalItems} mascotas de $name';
     }
 
@@ -338,7 +338,7 @@ class _MascotaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ownerName = propietario != null
         ? '${propietario!.nombre} ${propietario!.apellido}'
-        : 'Sin propietario';
+        : 'Sin cliente';
 
     final details = [
       mascota.especie.displayName,

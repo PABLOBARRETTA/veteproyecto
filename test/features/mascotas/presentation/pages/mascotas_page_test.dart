@@ -186,6 +186,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Todos los clientes'), findsOneWidget);
+      expect(
+        find.text('Buscar por nombre, ID o cliente...'),
+        findsOneWidget,
+      );
+
       await tester.tap(find.byKey(const Key('filtro-propietario')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Juan Pérez').last);

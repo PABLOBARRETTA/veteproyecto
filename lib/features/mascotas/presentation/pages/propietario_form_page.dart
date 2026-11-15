@@ -62,7 +62,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
 
       if (propietario == null) {
         setState(() {
-          _errorCarga = 'Propietario no encontrado';
+          _errorCarga = 'Cliente no encontrado';
           _cargandoPropietario = false;
         });
         return;
@@ -81,7 +81,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorCarga = 'Error al cargar el propietario: $e';
+        _errorCarga = 'Error al cargar el cliente: $e';
         _cargandoPropietario = false;
       });
     }
@@ -133,7 +133,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Propietario actualizado exitosamente'),
+              content: Text('Cliente actualizado exitosamente'),
               backgroundColor: Colors.green,
             ),
           );
@@ -160,7 +160,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Propietario registrado exitosamente'),
+              content: Text('Cliente registrado exitosamente'),
               backgroundColor: Colors.green,
             ),
           );
@@ -180,7 +180,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al guardar el propietario: $e'),
+            content: Text('Error al guardar el cliente: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -194,14 +194,14 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
   Widget build(BuildContext context) {
     if (_cargandoPropietario) {
       return const Scaffold(
-        appBar: VeteAppBar(title: 'Editar Propietario'),
+        appBar: VeteAppBar(title: 'Editar Cliente'),
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_errorCarga != null) {
       return Scaffold(
-        appBar: const VeteAppBar(title: 'Editar Propietario'),
+        appBar: const VeteAppBar(title: 'Editar Cliente'),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -222,7 +222,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
 
     return Scaffold(
       appBar: VeteAppBar(
-        title: _isEdit ? 'Editar Propietario' : 'Nuevo Propietario',
+        title: _isEdit ? 'Editar Cliente' : 'Nuevo Cliente',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -308,7 +308,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
                 ),
                 child: _guardando
                     ? const CircularProgressIndicator()
-                    : const Text('Guardar Propietario'),
+                    : const Text('Guardar Cliente'),
               ),
             ],
           ),

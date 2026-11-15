@@ -141,7 +141,7 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
       if (_mascotaOriginal == null) return;
     } else if (_propietarioSeleccionado == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seleccioná un propietario')),
+        const SnackBar(content: Text('Seleccioná un cliente')),
       );
       return;
     }
@@ -386,11 +386,11 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
               const SizedBox(height: 16),
               propietariosAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('Error al cargar propietarios: $e'),
+                error: (e, _) => Text('Error al cargar clientes: $e'),
                 data: (propietarios) => DropdownButtonFormField<Propietario>(
                   initialValue: _propietarioSeleccionado,
                   decoration: const InputDecoration(
-                    labelText: 'Propietario *',
+                    labelText: 'Cliente *',
                     border: OutlineInputBorder(),
                   ),
                   items: propietarios

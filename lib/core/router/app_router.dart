@@ -154,7 +154,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
           const NavigationDestination(
             icon: Icon(Icons.people),
-            label: 'Propietarios',
+            label: 'Clientes',
           ),
           const NavigationDestination(
             icon: Icon(Icons.calendar_today),

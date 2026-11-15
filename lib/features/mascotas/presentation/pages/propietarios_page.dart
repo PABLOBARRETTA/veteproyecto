@@ -83,7 +83,7 @@ class _PropietariosPageState extends ConsumerState<PropietariosPage> {
 
     return Scaffold(
       appBar: const VeteAppBar(
-        title: 'Propietarios',
+        title: 'Clientes',
       ),
       body: Column(
         children: [
@@ -130,7 +130,7 @@ class _PropietariosPageState extends ConsumerState<PropietariosPage> {
                   Expanded(
                     child: result.isEmpty
                         ? const Center(
-                            child: Text('No hay propietarios registrados'),
+                            child: Text('No hay clientes registrados'),
                           )
                         : ListView.builder(
                             itemCount: result.items.length,

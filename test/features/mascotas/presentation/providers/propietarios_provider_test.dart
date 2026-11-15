@@ -4,12 +4,82 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_repository.dart';
+import 'package:veteproyecto/features/mascotas/data/repositories/mascotas_repository_impl.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/list_propietarios_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/propietarios_query.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/reactivate_propietario_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/update_propietario_usecase.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
+import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
+
+class MockMascotasRepositoryImpl extends Mock
+    implements MascotasRepositoryImpl {}
+
+class MockTurnosRepository extends Mock implements ITurnosRepository {}
+
+class MockConsultasRepository extends Mock implements IConsultasRepository {}
+
+Mascota _mascota({required String id, String nombre = 'Rex'}) {
+  return Mascota(
+    id: id,
+    nombre: nombre,
+    especie: Especie.perro,
+    sexo: Sexo.macho,
+    propietarioId: 'p1',
+    fechaAlta: DateTime(2025, 1, 1),
+  );
+}
+
+Turno _turno({
+  required String id,
+  required String mascotaId,
+  required DateTime fecha,
+  String motivo = 'Control anual',
+}) {
+  return Turno(
+    id: id,
+    mascotaId: mascotaId,
+    veterinarioId: 'v1',
+    fechaHoraInicio: fecha,
+    fechaHoraFin: fecha.add(const Duration(minutes: 30)),
+    estado: TurnoEstado.pendiente,
+    motivo: motivo,
+    fechaAlta: fecha,
+  );
+}
+
+Consulta _consulta({
+  required String id,
+  required String mascotaId,
+  required DateTime fecha,
+  String motivo = 'Consulta general',
+}) {
+  return Consulta(
+    id: id,
+    mascotaId: mascotaId,
+    fechaConsulta: fecha,
+    motivo: motivo,
+    veterinario: 'Dra. Gomez',
+    adjuntos: const [],
+    estado: ConsultaEstado.finalizada,
+    activa: true,
+    fechaAlta: fecha,
+    tipoEvento: TipoEvento.consultaGeneral,
+  );
+}
 
 void main() {
   late Directory tempDir;
@@ -217,6 +287,113 @@ void main() {
       expect(calls, contains(propietariosListProvider));
       expect(calls, contains(propietariosPagedProvider));
       expect(calls, hasLength(2));
+    });
+  });
+
+  group('historialVisitasClienteProvider (REQ-050..053)', () {
+    ProviderContainer buildContainer({
+      required MockMascotasRepositoryImpl mascotas,
+      required MockTurnosRepository turnos,
+      required MockConsultasRepository consultas,
+    }) {
+      return ProviderContainer(
+        overrides: [
+          mascotasRepositoryProvider.overrideWithValue(mascotas),
+          turnosRepositoryProvider.overrideWithValue(turnos),
+          consultasRepositoryProvider.overrideWithValue(consultas),
+        ],
+      );
+    }
+
+    test('agrega visitas de todas las mascotas en orden DESC', () async {
+      final mascotasRepo = MockMascotasRepositoryImpl();
+      final turnosRepo = MockTurnosRepository();
+      final consultasRepo = MockConsultasRepository();
+
+      when(() => mascotasRepo.getByPropietarioId('p1')).thenAnswer(
+        (_) async => [
+          _mascota(id: 'm1', nombre: 'Rex'),
+          _mascota(id: 'm2', nombre: 'Michi'),
+        ],
+      );
+      when(() => turnosRepo.getTurnosByMascotaId('m1')).thenAnswer(
+        (_) async => [
+          _turno(
+            id: 't1',
+            mascotaId: 'm1',
+            fecha: DateTime(2025, 3, 1),
+          ),
+        ],
+      );
+      when(() => consultasRepo.getByMascotaId('m1'))
+          .thenAnswer((_) async => const <Consulta>[]);
+      when(() => turnosRepo.getTurnosByMascotaId('m2'))
+          .thenAnswer((_) async => const <Turno>[]);
+      when(() => consultasRepo.getByMascotaId('m2')).thenAnswer(
+        (_) async => [
+          _consulta(
+            id: 'c1',
+            mascotaId: 'm2',
+            fecha: DateTime(2025, 4, 1),
+          ),
+        ],
+      );
+
+      final container = buildContainer(
+        mascotas: mascotasRepo,
+        turnos: turnosRepo,
+        consultas: consultasRepo,
+      );
+      addTearDown(container.dispose);
+
+      final visitas =
+          await container.read(historialVisitasClienteProvider('p1').future);
+
+      expect(visitas.map((v) => v.id).toList(), ['c1', 't1']);
+      expect(visitas.first.tipo.name, 'consulta');
+      expect(visitas.last.tipo.name, 'turno');
+    });
+
+    test('cliente sin mascotas devuelve historial vacio', () async {
+      final mascotasRepo = MockMascotasRepositoryImpl();
+      final turnosRepo = MockTurnosRepository();
+      final consultasRepo = MockConsultasRepository();
+
+      when(() => mascotasRepo.getByPropietarioId('p1'))
+          .thenAnswer((_) async => const <Mascota>[]);
+
+      final container = buildContainer(
+        mascotas: mascotasRepo,
+        turnos: turnosRepo,
+        consultas: consultasRepo,
+      );
+      addTearDown(container.dispose);
+
+      final visitas =
+          await container.read(historialVisitasClienteProvider('p1').future);
+
+      expect(visitas, isEmpty);
+    });
+
+    test('propaga el error del repositorio como estado de error', () async {
+      final mascotasRepo = MockMascotasRepositoryImpl();
+      final turnosRepo = MockTurnosRepository();
+      final consultasRepo = MockConsultasRepository();
+
+      when(() => mascotasRepo.getByPropietarioId('p1'))
+          .thenThrow(Exception('fallo de lectura'));
+
+      final container = buildContainer(
+        mascotas: mascotasRepo,
+        turnos: turnosRepo,
+        consultas: consultasRepo,
+      );
+      addTearDown(container.dispose);
+
+      await expectLater(
+        container.read(historialVisitasClienteProvider('p1').future),
+        throwsA(isA<Exception>()),
+      );
     });
   });
 }

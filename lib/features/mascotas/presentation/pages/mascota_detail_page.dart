@@ -356,28 +356,28 @@ class _PropietarioSection extends ConsumerWidget {
 
     return propietarioAsync.when(
       loading: () => const MascotaInfoCard(
-        title: 'Propietario',
+        title: 'Cliente',
         rows: [
-          InfoRow(label: 'Estado', value: 'Cargando datos del propietario...'),
+          InfoRow(label: 'Estado', value: 'Cargando datos del cliente...'),
         ],
       ),
       error: (_, __) => const MascotaInfoCard(
-        title: 'Propietario',
+        title: 'Cliente',
         rows: [
           InfoRow(
             label: 'Estado',
-            value: 'Información de propietario no disponible',
+            value: 'Información de cliente no disponible',
           ),
         ],
       ),
       data: (propietario) {
         if (propietario == null) {
           return const MascotaInfoCard(
-            title: 'Propietario',
+            title: 'Cliente',
             rows: [
               InfoRow(
                 label: 'Estado',
-                value: 'Información de propietario no disponible',
+                value: 'Información de cliente no disponible',
               ),
             ],
           );
@@ -386,7 +386,7 @@ class _PropietarioSection extends ConsumerWidget {
         return Column(
           children: [
             MascotaInfoCard(
-              title: 'Propietario',
+              title: 'Cliente',
               rows: [
                 InfoRow(
                   label: 'Nombre completo',

@@ -282,7 +282,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Propietario'), findsOneWidget);
+        expect(find.text('Cliente'), findsOneWidget);
         expect(find.text('Juan Pérez'), findsOneWidget);
         expect(find.text('12345678'), findsOneWidget);
         expect(find.text('555-1234'), findsOneWidget);
@@ -306,7 +306,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Información de propietario no disponible'),
+          find.text('Información de cliente no disponible'),
           findsOneWidget,
         );
       },
