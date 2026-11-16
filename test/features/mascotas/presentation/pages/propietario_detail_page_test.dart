@@ -13,6 +13,8 @@ import 'package:veteproyecto/features/mascotas/presentation/pages/propietario_de
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
+import '../../../../helpers/sesion_test_helpers.dart';
+
 class _FakeDeletePropietarioUseCase implements DeletePropietarioUseCase {
   String? deletedId;
 
@@ -59,7 +61,7 @@ class _ListProbe extends ConsumerWidget {
 final _activePropietario = Propietario(
   id: 'prop-1',
   nombre: 'Juan',
-  apellido: 'Pérez',
+  apellido: 'PÃ©rez',
   dni: '12345678',
   telefono: '555-1234',
   fechaAlta: DateTime(2024, 1, 1),
@@ -71,6 +73,7 @@ final _inactivePropietario = _activePropietario.copyWith(
 );
 
 List<Override> _detailOverrides(Propietario propietario) => [
+      ...sesionOverridesAdmin(),
       getPropietarioByIdProvider('prop-1')
           .overrideWith((ref) async => propietario),
       mascotasByPropietarioIdProvider('prop-1').overrideWith(
@@ -128,6 +131,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(null),
             ),
@@ -146,6 +150,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.error('Error de prueba'),
             ),
@@ -165,7 +170,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         dni: '12345678',
         direccion: 'Calle Falsa 123',
         telefono: '123456',
@@ -175,6 +180,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -199,7 +205,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         dni: null,
         telefono: '123456',
         fechaAlta: DateTime.now(),
@@ -208,6 +214,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -230,7 +237,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         telefono: '123456',
         fechaAlta: DateTime.now(),
       );
@@ -238,6 +245,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -261,7 +269,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         telefono: '123456',
         fechaAlta: DateTime.now(),
       );
@@ -280,7 +288,7 @@ void main() {
           id: '2',
           nombre: 'Michi',
           especie: Especie.gato,
-          raza: 'Siamés',
+          raza: 'SiamÃ©s',
           sexo: Sexo.hembra,
           propietarioId: '1',
           fechaAlta: DateTime.now(),
@@ -290,6 +298,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -314,7 +323,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         telefono: '123456',
         fechaAlta: DateTime.now(),
       );
@@ -335,6 +344,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -363,7 +373,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         telefono: '123456',
         fechaAlta: DateTime.now(),
       );
@@ -384,6 +394,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -412,7 +423,7 @@ void main() {
       final propietario = Propietario(
         id: '1',
         nombre: 'Juan',
-        apellido: 'Pérez',
+        apellido: 'PÃ©rez',
         telefono: '123456',
         fechaAlta: DateTime.now(),
       );
@@ -451,6 +462,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('1').overrideWith(
               (ref) => Future.value(propietario),
             ),
@@ -476,9 +488,9 @@ void main() {
     });
   });
 
-  group('PropietarioDetailPage — REQ-003 dar de baja', () {
+  group('PropietarioDetailPage â€” REQ-003 dar de baja', () {
     testWidgets(
-      'confirma con el nombre, invalida providers y muestra mensaje de éxito',
+      'confirma con el nombre, invalida providers y muestra mensaje de Ã©xito',
       (tester) async {
         final fakeDelete = _FakeDeletePropietarioUseCase();
         var fetchCount = 0;
@@ -487,7 +499,8 @@ void main() {
           _wrapDetail(
             overrides: [
               ..._detailOverrides(_activePropietario),
-              deletePropietarioUseCaseProvider.overrideWith((ref) => fakeDelete),
+              deletePropietarioUseCaseProvider
+                  .overrideWith((ref) => fakeDelete),
               propietariosListProvider.overrideWith((ref) async {
                 fetchCount++;
                 return <Propietario>[_activePropietario];
@@ -510,7 +523,8 @@ void main() {
         final dialog = find.byType(AlertDialog);
         expect(dialog, findsOneWidget);
         expect(
-          find.descendant(of: dialog, matching: find.textContaining('Juan Pérez')),
+          find.descendant(
+              of: dialog, matching: find.textContaining('Juan PÃ©rez')),
           findsOneWidget,
         );
 
@@ -527,7 +541,8 @@ void main() {
       },
     );
 
-    testWidgets('cancelar la baja deja el propietario sin cambios', (tester) async {
+    testWidgets('cancelar la baja deja el propietario sin cambios',
+        (tester) async {
       final fakeDelete = _FakeDeletePropietarioUseCase();
       var fetchCount = 0;
 
@@ -564,9 +579,9 @@ void main() {
     });
   });
 
-  group('PropietarioDetailPage — REQ-004 reactivación', () {
+  group('PropietarioDetailPage â€” REQ-004 reactivaciÃ³n', () {
     testWidgets(
-      'muestra Reactivar para inactivo y reactiva con mensaje de éxito',
+      'muestra Reactivar para inactivo y reactiva con mensaje de Ã©xito',
       (tester) async {
         final fakeReactivate = _FakeReactivatePropietarioUseCase();
         var fetchCount = 0;
@@ -610,8 +625,8 @@ void main() {
     );
   });
 
-  group('PropietarioDetailPage — menú Editar', () {
-    testWidgets('el menú navega a la ruta de edición', (tester) async {
+  group('PropietarioDetailPage â€” menÃº Editar', () {
+    testWidgets('el menÃº navega a la ruta de ediciÃ³n', (tester) async {
       await tester.pumpWidget(
         _wrapDetail(
           overrides: _detailOverrides(_activePropietario),
@@ -632,7 +647,7 @@ void main() {
     });
   });
 
-  group('PropietarioDetailPage — chip de estado', () {
+  group('PropietarioDetailPage â€” chip de estado', () {
     testWidgets('muestra Activo para un propietario activo', (tester) async {
       await tester.pumpWidget(
         _wrapDetail(overrides: _detailOverrides(_activePropietario)),
@@ -661,13 +676,14 @@ void main() {
     });
   });
 
-  group('PropietarioDetailPage — REQ-001 detalle inexistente', () {
+  group('PropietarioDetailPage â€” REQ-001 detalle inexistente', () {
     testWidgets('muestra el estado no encontrado y permite volver al listado',
         (tester) async {
       await tester.pumpWidget(
         _wrapDetail(
           id: 'missing',
           overrides: [
+            ...sesionOverridesAdmin(),
             getPropietarioByIdProvider('missing')
                 .overrideWith((ref) async => null),
             propietariosListProvider.overrideWith((ref) async => []),
@@ -700,6 +716,55 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('lista:0'), findsOneWidget);
+    });
+  });
+
+  group('PropietarioDetailPage - REQ-094 permisos por rol', () {
+    testWidgets('Veterinario: puede editar pero no dar de baja cliente activo',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapDetail(
+          overrides: [
+            ...sesionOverridesVeterinario(),
+            getPropietarioByIdProvider('prop-1')
+                .overrideWith((ref) async => _activePropietario),
+            mascotasByPropietarioIdProvider('prop-1').overrideWith(
+              (ref) async => [],
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Editar'), findsOneWidget);
+      expect(find.text('Dar de baja'), findsNothing);
+    });
+
+    testWidgets(
+        'Recepcionista: puede editar pero no dar de baja cliente activo',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapDetail(
+          overrides: [
+            ...sesionOverridesRecepcionista(),
+            getPropietarioByIdProvider('prop-1')
+                .overrideWith((ref) async => _activePropietario),
+            mascotasByPropietarioIdProvider('prop-1').overrideWith(
+              (ref) async => [],
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Editar'), findsOneWidget);
+      expect(find.text('Dar de baja'), findsNothing);
     });
   });
 }

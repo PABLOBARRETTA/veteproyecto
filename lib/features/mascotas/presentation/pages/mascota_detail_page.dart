@@ -10,6 +10,8 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_p
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/widgets/mascota_detail_header.dart';
 import 'package:veteproyecto/features/mascotas/presentation/widgets/mascota_info_card.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 /// Page that displays detailed information about a specific pet.
 class MascotaDetailPage extends ConsumerWidget {
@@ -20,6 +22,13 @@ class MascotaDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mascotaAsync = ref.watch(mascotaByIdProvider(mascotaId));
+    final puedeEditarMascota = ref.watch(puedeProvider(Permiso.mascotasEditar));
+    final puedeDarDeBajaMascota =
+        ref.watch(puedeProvider(Permiso.mascotasDarDeBaja));
+    final puedeReactivarMascota =
+        ref.watch(puedeProvider(Permiso.mascotasReactivar));
+    final puedeVerHistoriaClinica =
+        ref.watch(puedeProvider(Permiso.historiaClinicaVer));
 
     return mascotaAsync.when(
       loading: () => Scaffold(
@@ -72,132 +81,147 @@ class MascotaDetailPage extends ConsumerWidget {
           );
         }
 
+        final menuItems = <PopupMenuEntry<String>>[
+          if (puedeEditarMascota)
+            const PopupMenuItem(
+              value: 'editar',
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined),
+                  SizedBox(width: 8),
+                  Text('Editar'),
+                ],
+              ),
+            ),
+          if (mascota.estado && puedeDarDeBajaMascota)
+            const PopupMenuItem(
+              value: 'dar_baja',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline, color: Colors.red),
+                  SizedBox(width: 8),
+                  Text('Dar de baja'),
+                ],
+              ),
+            )
+          else if (!mascota.estado && puedeReactivarMascota)
+            const PopupMenuItem(
+              value: 'reactivar',
+              child: Row(
+                children: [
+                  Icon(Icons.restore),
+                  SizedBox(width: 8),
+                  Text('Reactivar'),
+                ],
+              ),
+            ),
+        ];
+
+        final tabs = <Tab>[
+          const Tab(text: 'Información'),
+          if (puedeVerHistoriaClinica) ...const [
+            Tab(text: 'Historia Clínica'),
+            Tab(text: 'Vacunación'),
+          ],
+        ];
+        final tabViews = <Widget>[
+          SingleChildScrollView(
+            child: Column(
+              children: [
+                MascotaInfoCard(
+                  title: 'Datos generales',
+                  rows: [
+                    InfoRow(
+                      label: 'Raza',
+                      value: mascota.raza ?? 'Sin especificar',
+                    ),
+                    InfoRow(
+                      label: 'Sexo',
+                      value: _formatSexo(mascota.sexo.name),
+                    ),
+                    InfoRow(
+                      label: 'Fecha nacimiento',
+                      value: mascota.fechaNacimiento != null
+                          ? '${DateFormatters.formatDate(mascota.fechaNacimiento!)} (${_calcularEdad(mascota.fechaNacimiento)})'
+                          : 'Sin datos',
+                    ),
+                    InfoRow(
+                      label: 'Peso',
+                      value: mascota.peso != null
+                          ? '${mascota.peso!.toStringAsFixed(2)} kg'
+                          : 'Sin datos',
+                    ),
+                  ],
+                ),
+                MascotaInfoCard(
+                  title: 'Registro',
+                  rows: [
+                    InfoRow(
+                      label: 'Fecha de alta',
+                      value: DateFormatters.formatDate(mascota.fechaAlta),
+                    ),
+                    if (mascota.fechaBaja != null)
+                      InfoRow(
+                        label: 'Fecha de baja',
+                        value: DateFormatters.formatDate(mascota.fechaBaja!),
+                      ),
+                  ],
+                ),
+                _PropietarioSection(
+                  propietarioId: mascota.propietarioId,
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+          if (puedeVerHistoriaClinica) ...[
+            HistoriaClinicaPage(
+              mascotaId: mascota.id,
+            ),
+            VacunacionTab(
+              mascotaId: mascota.id,
+            ),
+          ],
+        ];
+
         return Scaffold(
           appBar: VeteAppBar(
             title: mascota.nombre,
             actions: [
-              PopupMenuButton<String>(
-                onSelected: (value) async {
-                  if (value == 'editar') {
-                    context.push('/mascotas/${mascota.id}/editar');
-                  } else if (value == 'dar_baja') {
-                    final confirmed = await _showConfirmDialog(context, mascota);
-                    if (confirmed == true && context.mounted) {
-                      await _darDeBaja(ref, context, mascota);
+              if (menuItems.isNotEmpty)
+                PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'editar') {
+                      context.push('/mascotas/${mascota.id}/editar');
+                    } else if (value == 'dar_baja') {
+                      final confirmed =
+                          await _showConfirmDialog(context, mascota);
+                      if (confirmed == true && context.mounted) {
+                        await _darDeBaja(ref, context, mascota);
+                      }
+                    } else if (value == 'reactivar') {
+                      await _reactivar(ref, context, mascota);
                     }
-                  } else if (value == 'reactivar') {
-                    await _reactivar(ref, context, mascota);
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'editar',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined),
-                        SizedBox(width: 8),
-                        Text('Editar'),
-                      ],
-                    ),
-                  ),
-                  if (mascota.estado)
-                    const PopupMenuItem(
-                      value: 'dar_baja',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, color: Colors.red),
-                          SizedBox(width: 8),
-                          Text('Dar de baja'),
-                        ],
-                      ),
-                    )
-                  else
-                    const PopupMenuItem(
-                      value: 'reactivar',
-                      child: Row(
-                        children: [
-                          Icon(Icons.restore),
-                          SizedBox(width: 8),
-                          Text('Reactivar'),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+                  },
+                  itemBuilder: (context) => menuItems,
+                ),
             ],
           ),
           body: DefaultTabController(
-            length: 3,
+            length: tabs.length,
             child: Column(
               children: [
                 MascotaDetailHeader(mascota: mascota),
-                const TabBar(
-                  tabs: [
-                    Tab(text: 'Información'),
-                    Tab(text: 'Historia Clínica'),
-                    Tab(text: 'Vacunación'),
-                  ],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      SingleChildScrollView(
-                        child: Column(
-                          children: [
-                            MascotaInfoCard(
-                              title: 'Datos generales',
-                              rows: [
-                                InfoRow(
-                                  label: 'Raza',
-                                  value: mascota.raza ?? 'Sin especificar',
-                                ),
-                                InfoRow(
-                                  label: 'Sexo',
-                                  value: _formatSexo(mascota.sexo.name),
-                                ),
-                                InfoRow(
-                                  label: 'Fecha nacimiento',
-                                  value: mascota.fechaNacimiento != null
-                                      ? '${DateFormatters.formatDate(mascota.fechaNacimiento!)} (${_calcularEdad(mascota.fechaNacimiento)})'
-                                      : 'Sin datos',
-                                ),
-                                InfoRow(
-                                  label: 'Peso',
-                                  value: mascota.peso != null
-                                      ? '${mascota.peso!.toStringAsFixed(2)} kg'
-                                      : 'Sin datos',
-                                ),
-                              ],
-                            ),
-                            MascotaInfoCard(
-                              title: 'Registro',
-                              rows: [
-                                InfoRow(
-                                  label: 'Fecha de alta',
-                                  value: DateFormatters.formatDate(mascota.fechaAlta),
-                                ),
-                                if (mascota.fechaBaja != null)
-                                  InfoRow(
-                                    label: 'Fecha de baja',
-                                    value: DateFormatters.formatDate(mascota.fechaBaja!),
-                                  ),
-                              ],
-                            ),
-                            _PropietarioSection(
-                              propietarioId: mascota.propietarioId,
-                            ),
-                            const SizedBox(height: 16),
-                          ],
-                        ),
-                      ),
-                      HistoriaClinicaPage(
-                        mascotaId: mascota.id,
-                      ),
-                      VacunacionTab(
-                        mascotaId: mascota.id,
-                      ),
-                    ],
+                if (tabs.length > 1)
+                  TabBar(
+                    tabs: tabs,
                   ),
+                Expanded(
+                  child: tabs.length == 1
+                      ? tabViews.first
+                      : TabBarView(
+                          children: tabViews,
+                        ),
                 ),
               ],
             ),
@@ -208,15 +232,15 @@ class MascotaDetailPage extends ConsumerWidget {
   }
 
   String _calcularEdad(DateTime? fecha) {
-  if (fecha == null) return 'Sin datos';
-  final hoy = DateTime.now();
-  int anios = hoy.year - fecha.year;
-  if (hoy.month < fecha.month ||
-      (hoy.month == fecha.month && hoy.day < fecha.day)) {
-    anios--;
+    if (fecha == null) return 'Sin datos';
+    final hoy = DateTime.now();
+    int anios = hoy.year - fecha.year;
+    if (hoy.month < fecha.month ||
+        (hoy.month == fecha.month && hoy.day < fecha.day)) {
+      anios--;
+    }
+    return '$anios año${anios == 1 ? "" : "s"}';
   }
-  return '$anios año${anios == 1 ? "" : "s"}';
-}
 
   String _formatSexo(String sexo) {
     switch (sexo.toLowerCase()) {
@@ -252,11 +276,12 @@ class MascotaDetailPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _darDeBaja(WidgetRef ref, BuildContext context, Mascota mascota) async {
+  Future<void> _darDeBaja(
+      WidgetRef ref, BuildContext context, Mascota mascota) async {
     try {
       final deleteUseCase = ref.read(deleteMascotaUseCaseProvider);
       final success = await deleteUseCase.call(mascota.id);
-      
+
       if (context.mounted) {
         if (success) {
           ref.invalidate(mascotasListProvider);
@@ -394,7 +419,8 @@ class _PropietarioSection extends ConsumerWidget {
                 ),
                 InfoRow(label: 'DNI', value: propietario.dni ?? 'Sin datos'),
                 InfoRow(label: 'Teléfono', value: propietario.telefono),
-                InfoRow(label: 'Email', value: propietario.email ?? 'Sin datos'),
+                InfoRow(
+                    label: 'Email', value: propietario.email ?? 'Sin datos'),
               ],
             ),
             Padding(

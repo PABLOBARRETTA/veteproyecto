@@ -15,6 +15,8 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/propietari
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
 
+import '../../../../helpers/sesion_test_helpers.dart';
+
 class _FakeDeleteMascotaUseCase implements DeleteMascotaUseCase {
   String? deletedId;
 
@@ -85,7 +87,9 @@ final _testPropietario = Propietario(
   fechaAlta: DateTime(2024, 1, 1),
 );
 
-List<Override> _baseOverrides() => [
+List<Override> _baseOverrides({List<Override> sesion = const []}) => [
+      ...sesionOverridesAdmin(),
+      ...sesion,
       mascotaByIdProvider('mascota-1').overrideWith(
         (ref) async => _testMascota,
       ),
@@ -101,7 +105,7 @@ List<Override> _baseOverrides() => [
     ];
 
 void main() {
-  group('MascotaDetailPage — Historia Clínica tab', () {
+  group('MascotaDetailPage - Historia Clínica tab', () {
     testWidgets(
       'should show Historia Clínica tab in TabBar',
       (tester) async {
@@ -142,7 +146,7 @@ void main() {
     );
   });
 
-  group('MascotaDetailPage — Vacunación tab (REQ-045)', () {
+  group('MascotaDetailPage - Vacunación tab (REQ-045)', () {
     testWidgets(
       'should show three tabs including Vacunación',
       (tester) async {
@@ -186,7 +190,7 @@ void main() {
     );
   });
 
-  group('MascotaDetailPage — dar de baja', () {
+  group('MascotaDetailPage - dar de baja', () {
     testWidgets(
       'confirma con el nombre, invalida providers y muestra mensaje de éxito',
       (tester) async {
@@ -211,6 +215,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ...sesionOverridesAdmin(),
               mascotaByIdProvider('mascota-1')
                   .overrideWith((ref) async => _testMascota),
               getPropietarioByIdProvider('prop-1')
@@ -260,13 +265,14 @@ void main() {
     );
   });
 
-  group('MascotaDetailPage — REQ-018 propietario', () {
+  group('MascotaDetailPage - REQ-018 propietario', () {
     testWidgets(
       'muestra datos del propietario y acción de perfil completo',
       (tester) async {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ...sesionOverridesAdmin(),
               mascotaByIdProvider('mascota-1')
                   .overrideWith((ref) async => _testMascota),
               getPropietarioByIdProvider('prop-1')
@@ -336,6 +342,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ...sesionOverridesAdmin(),
               mascotaByIdProvider('mascota-1')
                   .overrideWith((ref) async => _testMascota),
               getPropietarioByIdProvider('prop-1')
@@ -362,7 +369,7 @@ void main() {
     );
   });
 
-  group('MascotaDetailPage — REQ-009 reactivación', () {
+  group('MascotaDetailPage - REQ-009 reactivación', () {
     testWidgets(
       'muestra Reactivar para inactiva y reactiva con mensaje de éxito',
       (tester) async {
@@ -387,6 +394,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ...sesionOverridesAdmin(),
               mascotaByIdProvider('mascota-1')
                   .overrideWith((ref) async => _inactiveMascota),
               getPropietarioByIdProvider('prop-1')
@@ -426,5 +434,49 @@ void main() {
         expect(fetchCount, greaterThanOrEqualTo(2));
       },
     );
+  });
+
+  group('MascotaDetailPage - REQ-094 permisos por rol', () {
+    testWidgets(
+        'Recepcionista: sin acciones de edición/baja/reactivar y sin tabs clínicas',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ..._baseOverrides(sesion: sesionOverridesRecepcionista()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const MascotaDetailPage(mascotaId: 'mascota-1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      expect(find.byType(TabBar), findsNothing);
+      expect(find.text('Datos generales'), findsOneWidget);
+      expect(find.text('Historia Clínica'), findsNothing);
+      expect(find.text('Vacunación'), findsNothing);
+    });
+
+    testWidgets(
+        'Veterinario: ve acciones y tabs clínicas (regresión permisos clínicos)',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _baseOverrides(sesion: sesionOverridesVeterinario()),
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const MascotaDetailPage(mascotaId: 'mascota-1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+      expect(find.text('Historia Clínica'), findsOneWidget);
+      expect(find.text('Vacunación'), findsOneWidget);
+    });
   });
 }

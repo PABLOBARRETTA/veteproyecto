@@ -7,6 +7,8 @@ import 'package:veteproyecto/features/recordatorios/application/providers/record
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
 import 'package:veteproyecto/features/recordatorios/presentation/widgets/alerta_card.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 /// Filtro de la bandeja unificada (REQ-003).
 enum FiltroRecordatorios { todas, turnos, sanitarias }
@@ -71,17 +73,20 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
   @override
   Widget build(BuildContext context) {
     final alertasAsync = ref.watch(alertasProvider);
+    final puedeConfigurar =
+        ref.watch(puedeProvider(Permiso.recordatoriosConfigurar));
 
     return Scaffold(
       appBar: VeteAppBar(
         title: 'Recordatorios',
         actions: [
-          IconButton(
-            key: const Key('btn_configuracion_recordatorios'),
-            tooltip: 'Configuración de recordatorios',
-            icon: const Icon(Icons.settings),
-            onPressed: () => context.push('/recordatorios/configuracion'),
-          ),
+          if (puedeConfigurar)
+            IconButton(
+              key: const Key('btn_configuracion_recordatorios'),
+              tooltip: 'Configuración de recordatorios',
+              icon: const Icon(Icons.settings),
+              onPressed: () => context.push('/recordatorios/configuracion'),
+            ),
         ],
       ),
       body: Column(

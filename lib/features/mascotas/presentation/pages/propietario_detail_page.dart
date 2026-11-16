@@ -13,6 +13,8 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_p
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/widgets/historial_visitas_card.dart';
 import 'package:veteproyecto/features/mascotas/presentation/widgets/mascota_info_card.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 /// Page that displays detailed information about a specific propietario.
 class PropietarioDetailPage extends ConsumerWidget {
@@ -23,15 +25,54 @@ class PropietarioDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final propietarioAsync = ref.watch(getPropietarioByIdProvider(id));
+    final puedeEditarCliente = ref.watch(puedeProvider(Permiso.clientesEditar));
+    final puedeDarDeBajaCliente =
+        ref.watch(puedeProvider(Permiso.clientesDarDeBaja));
 
     final propietario = propietarioAsync.valueOrNull;
+
+    final menuItems = <PopupMenuEntry<String>>[
+      if (puedeEditarCliente)
+        const PopupMenuItem(
+          value: 'editar',
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined),
+              SizedBox(width: 8),
+              Text('Editar'),
+            ],
+          ),
+        ),
+      if (propietario != null && propietario.estado && puedeDarDeBajaCliente)
+        const PopupMenuItem(
+          value: 'dar_baja',
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, color: Colors.red),
+              SizedBox(width: 8),
+              Text('Dar de baja'),
+            ],
+          ),
+        )
+      else if (propietario != null && !propietario.estado && puedeEditarCliente)
+        const PopupMenuItem(
+          value: 'reactivar',
+          child: Row(
+            children: [
+              Icon(Icons.restore),
+              SizedBox(width: 8),
+              Text('Reactivar'),
+            ],
+          ),
+        ),
+    ];
 
     return Scaffold(
       appBar: VeteAppBar(
         title: 'Detalle Cliente',
         showLogo: true,
         actions: [
-          if (propietario != null)
+          if (propietario != null && menuItems.isNotEmpty)
             PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'editar') {
@@ -46,40 +87,7 @@ class PropietarioDetailPage extends ConsumerWidget {
                   await _reactivar(ref, context, propietario);
                 }
               },
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'editar',
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit_outlined),
-                      SizedBox(width: 8),
-                      Text('Editar'),
-                    ],
-                  ),
-                ),
-                if (propietario.estado)
-                  const PopupMenuItem(
-                    value: 'dar_baja',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('Dar de baja'),
-                      ],
-                    ),
-                  )
-                else
-                  const PopupMenuItem(
-                    value: 'reactivar',
-                    child: Row(
-                      children: [
-                        Icon(Icons.restore),
-                        SizedBox(width: 8),
-                        Text('Reactivar'),
-                      ],
-                    ),
-                  ),
-              ],
+              itemBuilder: (context) => menuItems,
             ),
         ],
       ),
@@ -379,7 +387,8 @@ class _MascotasAsociadasCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mascotasAsync = ref.watch(mascotasByPropietarioIdProvider(propietarioId));
+    final mascotasAsync =
+        ref.watch(mascotasByPropietarioIdProvider(propietarioId));
 
     return VeteCard(
       child: Padding(
@@ -396,7 +405,7 @@ class _MascotasAsociadasCard extends ConsumerWidget {
               ),
             ),
             SizedBox(height: VeteSpacing.md),
-            
+
             // AsyncValue handler
             mascotasAsync.when(
               loading: () => Center(
@@ -407,14 +416,12 @@ class _MascotasAsociadasCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              
               error: (error, _) => _ErrorView(
                 message: 'Error al cargar mascotas',
                 onRetry: () => ref.invalidate(
                   mascotasByPropietarioIdProvider(propietarioId),
                 ),
               ),
-              
               data: (mascotas) {
                 if (mascotas.isEmpty) {
                   return const _EmptyState();

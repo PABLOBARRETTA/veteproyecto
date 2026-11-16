@@ -58,6 +58,9 @@ dependencies:
   
   # UUID generation for primary keys
   uuid: ^4.4.0
+
+  # Derivación de hashes de contraseñas (SHA-256 con salt)
+  crypto: ^3.0.3
   
   # Image picker and manipulation
   image_picker: ^1.0.0    # File picker (camera/gallery) - Web compatible

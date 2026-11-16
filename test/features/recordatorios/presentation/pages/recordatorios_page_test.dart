@@ -10,6 +10,8 @@ import 'package:veteproyecto/features/recordatorios/domain/usecases/marcar_alert
 import 'package:veteproyecto/features/recordatorios/presentation/pages/recordatorios_page.dart';
 import 'package:veteproyecto/features/recordatorios/presentation/widgets/alerta_card.dart';
 
+import '../../../../helpers/sesion_test_helpers.dart';
+
 class _FakeAbrirWhatsApp implements AbrirWhatsAppUseCase {
   final bool resultado;
   final List<Alerta> invocadas = [];
@@ -47,7 +49,7 @@ Alerta _alerta({
     mascotaId: 'm1',
     mascotaNombre: 'Luna',
     propietarioId: 'p1',
-    propietarioNombre: 'Ana Pérez',
+    propietarioNombre: 'Ana PÃ©rez',
     fechaEvento: fecha ?? DateTime(2026, 11, 12, 10, 30),
     motivo: 'Control anual',
     telefonoRaw: telefono,
@@ -70,6 +72,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...sesionOverridesAdmin(),
           alertasProvider.overrideWith((ref) async => alertas),
           abrirWhatsAppUseCaseProvider.overrideWithValue(abrir),
           marcarAlertaGestionadaUseCaseProvider.overrideWithValue(
@@ -86,7 +89,7 @@ void main() {
     return abrir;
   }
 
-  testWidgets('sin alertas muestra el estado vacío (REQ-003)', (tester) async {
+  testWidgets('sin alertas muestra el estado vacÃ­o (REQ-003)', (tester) async {
     await pumpPage(tester, alertas: const []);
 
     expect(find.byKey(const Key('recordatorios_vacio')), findsOneWidget);
@@ -116,7 +119,7 @@ void main() {
     expect(find.byType(AlertaCard), findsOneWidget);
   });
 
-  testWidgets('deshabilita la acción con teléfono inválido (REQ-005)',
+  testWidgets('deshabilita la acciÃ³n con telÃ©fono invÃ¡lido (REQ-005)',
       (tester) async {
     const clave = 'turno:3:fecha';
     await pumpPage(
@@ -134,7 +137,8 @@ void main() {
     );
   });
 
-  testWidgets('si falla la apertura muestra error y no marca gestionada (REQ-004)',
+  testWidgets(
+      'si falla la apertura muestra error y no marca gestionada (REQ-004)',
       (tester) async {
     final marcar = _FakeMarcarGestionada();
     const clave = 'turno:4:fecha';
@@ -156,7 +160,8 @@ void main() {
     expect(marcar.gestionadas, isEmpty);
   });
 
-  testWidgets('si la apertura es exitosa marca la alerta como gestionada (REQ-004/REQ-012)',
+  testWidgets(
+      'si la apertura es exitosa marca la alerta como gestionada (REQ-004/REQ-012)',
       (tester) async {
     final marcar = _FakeMarcarGestionada();
     const clave = 'turno:5:fecha';
@@ -176,5 +181,73 @@ void main() {
       find.text('WhatsApp abierto. Alerta marcada como gestionada.'),
       findsOneWidget,
     );
+  });
+
+  group('RecordatoriosPage - REQ-094 permisos por rol', () {
+    testWidgets('Veterinario: no ve acceso a configuración de recordatorios',
+        (tester) async {
+      tester.view.physicalSize = const Size(1000, 2200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...sesionOverridesVeterinario(),
+            alertasProvider.overrideWith((ref) async => const []),
+            abrirWhatsAppUseCaseProvider
+                .overrideWithValue(_FakeAbrirWhatsApp(true)),
+            marcarAlertaGestionadaUseCaseProvider
+                .overrideWithValue(_FakeMarcarGestionada()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const RecordatoriosPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('btn_configuracion_recordatorios')),
+          findsNothing);
+    });
+
+    testWidgets('Recepcionista: no ve acceso a configuración de recordatorios',
+        (tester) async {
+      tester.view.physicalSize = const Size(1000, 2200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...sesionOverridesRecepcionista(),
+            alertasProvider.overrideWith((ref) async => const []),
+            abrirWhatsAppUseCaseProvider
+                .overrideWithValue(_FakeAbrirWhatsApp(true)),
+            marcarAlertaGestionadaUseCaseProvider
+                .overrideWithValue(_FakeMarcarGestionada()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const RecordatoriosPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('btn_configuracion_recordatorios')),
+          findsNothing);
+    });
+
+    testWidgets(
+        'Administrador: ve acceso a configuración de recordatorios (regresión)',
+        (tester) async {
+      await pumpPage(tester, alertas: const []);
+      expect(find.byKey(const Key('btn_configuracion_recordatorios')),
+          findsOneWidget);
+    });
   });
 }
