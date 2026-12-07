@@ -1,27 +1,24 @@
-import 'package:veteproyecto/features/turnos/application/models/cancel_turno_result.dart';
-import 'package:veteproyecto/features/turnos/application/models/promocion_propuesta.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/domain/exceptions/turno_exceptions.dart';
-import 'package:veteproyecto/features/turnos/domain/repositories/i_lista_espera_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 
-/// Caso de uso para cancelar un [Turno] existente (04-design.md §6.3, REQ-003).
+/// Caso de uso para cancelar un [Turno] existente (REQ-003).
 ///
-/// Cambia el estado a `cancelado` y devuelve un [CancelTurnoResult] con el
-/// turno cancelado y, si corresponde, la [PromocionPropuesta] para el hueco
-/// liberado (REQ-006). Consulta `IListaEsperaRepository` por los candidatos del
-/// veterinario del turno, en orden FIFO; NO promueve a nadie: la confirmación
-/// es siempre explícita del operador (REQ-007).
+/// Cambia el estado a `cancelado` y devuelve el turno actualizado. La
+/// detección de candidatos promovibles para el hueco liberado ya NO ocurre
+/// acá: se calcula de forma reactiva y periódica en
+/// `promocionesDisponiblesProvider` (ver `CalcularPromocionesDisponiblesUseCase`),
+/// para que sea visible desde cualquier dispositivo, no solo el que canceló.
 class CancelTurnoUseCase {
   final ITurnosRepository _turnosRepository;
-  final IListaEsperaRepository _listaEsperaRepository;
 
-  const CancelTurnoUseCase(this._turnosRepository, this._listaEsperaRepository);
+  const CancelTurnoUseCase(this._turnosRepository);
 
   /// Lanza [TurnoNotFoundException] si [turnoId] no existe.
   /// Lanza [InvalidTurnoTransitionException] si el turno está en un estado
   /// terminal (`cancelado`/`atendido`/`ausente`).
-  Future<CancelTurnoResult> call(String turnoId) async {
+  Future<Turno> call(String turnoId) async {
     final turno = await _turnosRepository.getById(turnoId);
     if (turno == null) {
       throw TurnoNotFoundException(turnoId);
@@ -35,20 +32,6 @@ class CancelTurnoUseCase {
       fechaUltimaModificacion: DateTime.now(),
     );
     await _turnosRepository.update(cancelado);
-
-    final candidatos = await _listaEsperaRepository.getCandidatos(
-      veterinarioId: cancelado.veterinarioId,
-    );
-
-    return CancelTurnoResult(
-      turnoCancelado: cancelado,
-      promocionPropuesta: candidatos.isEmpty
-          ? null
-          : PromocionPropuesta(
-              turnoLiberado: cancelado,
-              candidatos: candidatos,
-              generadaEn: DateTime.now(),
-            ),
-    );
+    return cancelado;
   }
 }

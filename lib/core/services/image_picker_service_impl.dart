@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -17,7 +16,7 @@ class ImagePickerServiceImpl implements ImagePickerService {
       : _picker = picker ?? ImagePicker();
 
   @override
-  Future<String?> pickAndCompressImage() async {
+  Future<Uint8List?> pickAndCompressImage() async {
     try {
       // 1. Pick image from gallery
       final XFile? pickedFile = await _picker.pickImage(
@@ -41,10 +40,7 @@ class ImagePickerServiceImpl implements ImagePickerService {
       // 5. Compress as JPEG quality 85%
       final List<int> compressedBytes = img.encodeJpg(resized, quality: 85);
 
-      // 6. Convert to base64
-      final String base64String = base64Encode(compressedBytes);
-
-      return base64String;
+      return Uint8List.fromList(compressedBytes);
     } catch (e) {
       // Log error in production
       return null;

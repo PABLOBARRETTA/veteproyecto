@@ -1,11 +1,8 @@
 ﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:veteproyecto/core/router/app_router.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/application/state/sesion_notifier.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
-import 'package:veteproyecto/features/usuarios/domain/usecases/bootstrap_admin_usecase.dart';
-import 'package:veteproyecto/features/usuarios/domain/usecases/iniciar_sesion_usecase.dart';
 
 import 'usuarios_test_helpers.dart';
 
@@ -38,6 +35,9 @@ class FixedSesionNotifier extends StateNotifier<SesionState>
 
   @override
   void logout() {}
+
+  @override
+  Future<void> revalidarSesion() async {}
 }
 
 List<Override> sesionOverrides({

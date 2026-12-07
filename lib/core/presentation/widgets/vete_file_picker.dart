@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -94,9 +93,8 @@ class _VeteFilePickerState extends State<VeteFilePicker> {
 
         // Process file
         final bytes = file.bytes!;
-        String base64Data;
+        late Uint8List data;
         AttachmentType type;
-        int sizeBytes;
 
         if (ext == 'pdf') {
           // Validate PDF size (fuente única: PdfValidationService, REQ-027)
@@ -106,23 +104,20 @@ class _VeteFilePickerState extends State<VeteFilePicker> {
             _showError(e.message);
             continue;
           }
-          base64Data = base64Encode(bytes);
+          data = bytes;
           type = AttachmentType.pdf;
-          sizeBytes = bytes.length;
         } else {
           // Compress image
-          final compressed = await ImageCompressionService.compress(bytes);
-          base64Data = base64Encode(compressed);
+          data = await ImageCompressionService.compress(bytes);
           type = AttachmentType.image;
-          sizeBytes = compressed.length;
         }
 
-        // Add to list
+        // Add to list (bytes se suben a Storage al guardar la consulta)
         final attachment = AttachmentFile(
-          base64Data: base64Data,
+          bytes: data,
           filename: file.name,
           type: type,
-          sizeBytes: sizeBytes,
+          sizeBytes: data.length,
           uploadedAt: DateTime.now(),
         );
 
@@ -234,15 +229,14 @@ class FilePreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final veteColors = Theme.of(context).extension<VeteColors>()!;
 
-    Uint8List? decodedBytes;
-    bool isCorrupt = false;
-    if (file.type == AttachmentType.image) {
-      try {
-        decodedBytes = base64Decode(file.base64Data);
-      } catch (_) {
-        isCorrupt = true;
-      }
-    }
+    final isCorrupt = file.type == AttachmentType.image &&
+        file.bytes == null &&
+        file.url.isEmpty;
+
+    Widget imageErrorBuilder(context, error, stackTrace) => Center(
+          key: const Key('corrupt_file_indicator'),
+          child: Icon(Icons.broken_image, size: 32, color: veteColors.error),
+        );
 
     return Stack(
       children: [
@@ -271,17 +265,21 @@ class FilePreviewCard extends StatelessWidget {
                     )
                   : ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.memory(
-                        decodedBytes!,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                        errorBuilder: (context, error, stackTrace) => Center(
-                          key: const Key('corrupt_file_indicator'),
-                          child: Icon(Icons.broken_image,
-                              size: 32, color: veteColors.error),
-                        ),
-                      ),
+                      child: file.bytes != null
+                          ? Image.memory(
+                              file.bytes!,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                              errorBuilder: imageErrorBuilder,
+                            )
+                          : Image.network(
+                              file.url,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                              errorBuilder: imageErrorBuilder,
+                            ),
                     ))
               : Center(
                   child: Column(

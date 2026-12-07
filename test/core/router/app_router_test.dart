@@ -12,6 +12,7 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/propietari
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
+import 'package:veteproyecto/features/reportes/presentation/pages/reportes_page.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
@@ -62,6 +63,8 @@ class _FakeListaEsperaRepository implements IListaEsperaRepository {
   Future<ListaEsperaEntry?> getById(String id) async => null;
   @override
   Future<void> create(ListaEsperaEntry entry) async {}
+  @override
+  Future<void> update(ListaEsperaEntry entry) async {}
   @override
   Future<void> marcarPromovida(String id) async {}
   @override
@@ -123,6 +126,44 @@ void main() {
       expect(match.fullPath, '/agenda');
     });
 
+    test('resuelve /agenda/veterinarios y sus formularios', () {
+      final router = _plainRouter();
+      final listado =
+          router.configuration.findMatch(Uri.parse('/agenda/veterinarios'));
+      final nuevo = router.configuration
+          .findMatch(Uri.parse('/agenda/veterinarios/nuevo'));
+      final editar = router.configuration
+          .findMatch(Uri.parse('/agenda/veterinarios/abc-123/editar'));
+
+      expect(listado.error, isNull);
+      expect(listado.fullPath, '/agenda/veterinarios');
+      expect(nuevo.error, isNull);
+      expect(nuevo.fullPath, '/agenda/veterinarios/nuevo');
+      expect(editar.error, isNull);
+      expect(editar.fullPath, '/agenda/veterinarios/:id/editar');
+      expect(editar.pathParameters['id'], 'abc-123');
+    });
+
+    test('resuelve /inventario y /ventas/nueva', () {
+      final router = _plainRouter();
+      final inventario =
+          router.configuration.findMatch(Uri.parse('/inventario'));
+      final venta =
+          router.configuration.findMatch(Uri.parse('/ventas/nueva'));
+
+      expect(inventario.error, isNull);
+      expect(inventario.fullPath, '/inventario');
+      expect(venta.error, isNull);
+      expect(venta.fullPath, '/ventas/nueva');
+    });
+
+    test('resuelve /reportes', () {
+      final match =
+          _plainRouter().configuration.findMatch(Uri.parse('/reportes'));
+      expect(match.error, isNull);
+      expect(match.fullPath, '/reportes');
+    });
+
     test('resuelve /agenda/:id', () {
       final match =
           _plainRouter().configuration.findMatch(Uri.parse('/agenda/abc-123'));
@@ -152,7 +193,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final container = ProviderContainer(overrides: _baseOverrides());
-      addTearDown(container.dispose);
       final router = container.read(appRouterProvider);
 
       await tester.pumpWidget(
@@ -175,6 +215,45 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path, '/agenda');
       expect(find.byType(AgendaPage), findsOneWidget);
+
+      // Dispose explícito y síncrono (no `addTearDown`): AgendaPage contiene
+      // `ListaEsperaPanel`, que mantiene un sondeo periódico
+      // (`promocionesDisponiblesProvider`) mientras algo lo observe. Con
+      // `UncontrolledProviderScope` el container no se dispone solo al
+      // desmontar el widget, y el chequeo de "sin timers pendientes" de
+      // Flutter corre antes de que `addTearDown` llegue a ejecutarse.
+      container.dispose();
+    });
+
+    testWidgets('navega a Reportes desde bottom nav', (tester) async {
+      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer(overrides: _baseOverrides());
+      addTearDown(container.dispose);
+      final router = container.read(appRouterProvider);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Reportes'),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path, '/reportes');
+      expect(find.byType(ReportesPage), findsOneWidget);
     });
 
     testWidgets('badge de recordatorios y navegación', (tester) async {

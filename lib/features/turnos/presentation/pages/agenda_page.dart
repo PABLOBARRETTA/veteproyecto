@@ -11,9 +11,12 @@ import 'package:veteproyecto/features/turnos/application/providers/turnos_provid
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/presentation/helpers/agenda_grouping.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/lista_espera_list_page.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/turno_form_page.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/lista_espera_panel.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/veterinario_dropdown.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 
 /// Vista activa de la agenda (04-design.md §9, REQ-008).
 enum AgendaVista { diario, semanal, mensual }
@@ -36,6 +39,7 @@ class AgendaPage extends ConsumerStatefulWidget {
 
 class _AgendaPageState extends ConsumerState<AgendaPage> {
   AgendaVista _vista = AgendaVista.diario;
+  bool _filtroVeterinarioInicialAplicado = false;
 
   _Rango _rangoPara(AgendaVista vista, DateTime fecha) => switch (vista) {
         AgendaVista.diario => (
@@ -103,6 +107,13 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     }
   }
 
+  Future<void> _abrirListaEspera() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ListaEsperaListPage()),
+    );
+    ref.invalidate(listaEsperaCandidatosProvider);
+  }
+
   void _irAVistaDiaria(DateTime dia) {
     ref.read(selectedDateProvider.notifier).state = dia;
     setState(() => _vista = AgendaVista.diario);
@@ -112,12 +123,10 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   /// invoca el caso de uso y publica la `PromocionPropuesta` resultante en
   /// `promocionPropuestaProvider`, que `ListaEsperaPanel` consume. No promueve
   /// a nadie: la confirmación sigue siendo explícita del operador (REQ-007).
-  Future<void> _cancelarTurno(Turno turno) async {
+    Future<void> _cancelarTurno(Turno turno) async {
     try {
-      final resultado =
-          await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
-      ref.read(promocionPropuestaProvider.notifier).state =
-          resultado.promocionPropuesta;
+      await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
+      ref.invalidate(promocionesDisponiblesProvider);
       ref.invalidate(turnosByRangoFechaProvider);
       invalidateRecordatorios(ref.invalidate);
     } catch (e) {
@@ -128,16 +137,10 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     }
   }
 
-  /// Cableado ausente → propuesta (03-spec.md REQ-006 Esc.6.2, ADR-2):
-  /// marca el turno confirmado como `ausente` y publica la
-  /// `PromocionPropuesta` resultante para que `ListaEsperaPanel` la muestre.
-  /// Tampoco promueve a nadie: la confirmación es explícita del operador.
   Future<void> _marcarAusente(Turno turno) async {
     try {
-      final resultado =
-          await ref.read(markTurnoAusenteUseCaseProvider).call(turno.id);
-      ref.read(promocionPropuestaProvider.notifier).state =
-          resultado.promocionPropuesta;
+      await ref.read(markTurnoAusenteUseCaseProvider).call(turno.id);
+      ref.invalidate(promocionesDisponiblesProvider);
       ref.invalidate(turnosByRangoFechaProvider);
       invalidateRecordatorios(ref.invalidate);
     } catch (e) {
@@ -150,15 +153,71 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(veterinarioActualProvider, (_, next) {
+      final usuario = ref.read(usuarioActualProvider);
+      if (usuario?.rol != RolUsuario.veterinario) return;
+      final veterinario = next.valueOrNull;
+      if (veterinario == null || _filtroVeterinarioInicialAplicado) return;
+      _filtroVeterinarioInicialAplicado = true;
+      ref.read(selectedVeterinarioIdProvider.notifier).state = veterinario.id;
+    });
+
+    final usuario = ref.watch(usuarioActualProvider);
+    final veterinarioActual = ref.watch(veterinarioActualProvider);
+    final mostrarBannerPerfilNoVinculado =
+        usuario?.rol == RolUsuario.veterinario &&
+        veterinarioActual.hasValue &&
+        veterinarioActual.value == null;
     final fecha = ref.watch(selectedDateProvider);
     final veterinarioId = ref.watch(selectedVeterinarioIdProvider);
     final rango = _rangoPara(_vista, fecha);
     final turnosAsync = ref.watch(turnosByRangoFechaProvider(rango));
+    final esperandoCount =
+        ref.watch(listaEsperaCandidatosProvider).valueOrNull?.length ?? 0;
 
     return Scaffold(
-      appBar: const VeteAppBar(title: 'Agenda'),
+      appBar: VeteAppBar(
+        title: 'Agenda',
+        actions: [
+          Badge.count(
+            key: const Key('badge_lista_espera'),
+            count: esperandoCount,
+            isLabelVisible: esperandoCount > 0,
+            child: IconButton(
+              key: const Key('btn_agregar_lista_espera'),
+              tooltip: 'Lista de espera',
+              icon: const Icon(Icons.hourglass_empty),
+              onPressed: _abrirListaEspera,
+            ),
+          ),
+          IconButton(
+            key: const Key('btn_veterinarios'),
+            tooltip: 'Veterinarios',
+            icon: const Icon(Icons.medical_information_outlined),
+            onPressed: () => context.push('/agenda/veterinarios'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
+          if (mostrarBannerPerfilNoVinculado)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                VeteSpacing.md,
+                VeteSpacing.md,
+                VeteSpacing.md,
+                0,
+              ),
+              child: MaterialBanner(
+                key: const Key('banner_perfil_vet_no_vinculado'),
+                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                content: const Text(
+                  'Tu usuario de veterinario no está vinculado a un perfil profesional todavía. Por ahora vas a ver los turnos de todos los profesionales.',
+                ),
+                leading: const Icon(Icons.info_outline),
+                actions: const [SizedBox.shrink()],
+              ),
+            ),
           _buildCabecera(fecha),
           const ListaEsperaPanel(),
           Expanded(

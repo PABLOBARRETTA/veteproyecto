@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -366,11 +365,7 @@ class _MascotaTile extends StatelessWidget {
   }
 
   ImageProvider? _fotoProvider(String? foto) {
-    if (foto == null || foto.isEmpty) return null;
-    try {
-      return MemoryImage(base64Decode(foto));
-    } catch (_) {
-      return null;
-    }
+    if (foto == null || !foto.startsWith('http')) return null;
+    return NetworkImage(foto);
   }
 }

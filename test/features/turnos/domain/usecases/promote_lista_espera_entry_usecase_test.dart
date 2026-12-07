@@ -22,6 +22,11 @@ class _FakeListaEsperaRepository implements IListaEsperaRepository {
   Future<ListaEsperaEntry?> getById(String id) async => _store[id];
 
   @override
+  Future<void> update(ListaEsperaEntry entry) async {
+    _store[entry.id] = entry;
+  }
+
+  @override
   Future<List<ListaEsperaEntry>> getCandidatos({String? veterinarioId}) {
     throw UnimplementedError('No usado en estos tests');
   }

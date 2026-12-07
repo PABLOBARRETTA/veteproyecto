@@ -1,12 +1,12 @@
+﻿import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/repositories/i_auth_repository.dart';
+import 'package:veteproyecto/features/usuarios/domain/repositories/i_usuarios_repository.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/bootstrap_admin_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/iniciar_sesion_usecase.dart';
 
-/// Estado de la sesión en memoria (REQ-062).
-///
-/// `hayUsuarios` se fija en el constructor para que el redirect inicial no
-/// dependa de un `FutureProvider` (REQ-063).
 class SesionState {
   final Usuario? usuario;
   final bool hayUsuarios;
@@ -37,19 +37,22 @@ class SesionState {
   int get hashCode => Object.hash(usuario, hayUsuarios);
 }
 
-/// Sesión en memoria: login, logout y bootstrap del primer administrador.
-///
-/// Las excepciones de negocio de los use cases se propagan sin abrir sesión.
 class SesionNotifier extends StateNotifier<SesionState> {
   final IniciarSesionUseCase _iniciarSesion;
   final BootstrapAdminUseCase _bootstrapAdmin;
+  final IAuthRepository _authRepository;
+  final IUsuariosRepository _repository;
 
   SesionNotifier({
     required IniciarSesionUseCase iniciarSesion,
     required BootstrapAdminUseCase bootstrapAdmin,
+    required IAuthRepository authRepository,
+    required IUsuariosRepository repository,
     required bool hayUsuarios,
   })  : _iniciarSesion = iniciarSesion,
         _bootstrapAdmin = bootstrapAdmin,
+        _authRepository = authRepository,
+        _repository = repository,
         super(SesionState(hayUsuarios: hayUsuarios));
 
   Future<Usuario> login({
@@ -75,8 +78,23 @@ class SesionNotifier extends StateNotifier<SesionState> {
     return usuario;
   }
 
-  /// Cierra la sesión y conserva el dato de bootstrap (REQ-062).
   void logout() {
+    unawaited(_authRepository.cerrarSesion());
     state = state.copyWith(limpiarUsuario: true);
+  }
+
+  Future<void> revalidarSesion() async {
+    final enSesion = state.usuario;
+    if (enSesion == null) return;
+
+    final vigente = await _authRepository.usuarioActual();
+    final hayUsuarios = await _repository.hayUsuarios();
+    if (vigente == null || !vigente.activo) {
+      state = SesionState(hayUsuarios: hayUsuarios);
+      return;
+    }
+    if (vigente != enSesion || hayUsuarios != state.hayUsuarios) {
+      state = SesionState(usuario: vigente, hayUsuarios: hayUsuarios);
+    }
   }
 }

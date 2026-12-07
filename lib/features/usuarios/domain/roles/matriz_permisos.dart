@@ -29,6 +29,10 @@ abstract final class MatrizPermisos {
       Permiso.turnosGestionarListaEspera,
       Permiso.recordatoriosVer,
       Permiso.recordatoriosEnviar,
+      Permiso.reportesVer,
+      Permiso.veterinariosVer,
+      Permiso.inventarioVer,
+      Permiso.ventasCrear,
     },
     RolUsuario.recepcionista: {
       Permiso.clientesVer,
@@ -44,6 +48,9 @@ abstract final class MatrizPermisos {
       Permiso.turnosGestionarListaEspera,
       Permiso.recordatoriosVer,
       Permiso.recordatoriosEnviar,
+      Permiso.veterinariosVer,
+      Permiso.inventarioVer,
+      Permiso.ventasCrear,
     },
   };
 

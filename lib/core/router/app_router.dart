@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:veteproyecto/core/router/route_permissions.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
+import 'package:veteproyecto/features/inventario/presentation/pages/inventario_page.dart';
+import 'package:veteproyecto/features/inventario/presentation/pages/nueva_venta_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/mascota_detail_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/mascota_form_page.dart';
 import 'package:veteproyecto/features/mascotas/presentation/pages/mascotas_page.dart';
@@ -14,8 +16,12 @@ import 'package:veteproyecto/features/mascotas/presentation/pages/propietarios_p
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/presentation/pages/configuracion_recordatorios_page.dart';
 import 'package:veteproyecto/features/recordatorios/presentation/pages/recordatorios_page.dart';
+import 'package:veteproyecto/features/reportes/presentation/pages/reportes_page.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/turno_detail_page.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/veterinario_form_page.dart';
+import 'package:veteproyecto/features/turnos/presentation/pages/veterinarios_page.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
@@ -99,6 +105,27 @@ List<RouteBase> construirRutas() {
           builder: (context, state) => const AgendaPage(),
           routes: [
             GoRoute(
+              path: 'veterinarios',
+              builder: (context, state) => const VeterinariosPage(),
+              routes: [
+                GoRoute(
+                  path: 'nuevo',
+                  builder: (context, state) => const VeterinarioFormPage(),
+                ),
+                GoRoute(
+                  path: ':id/editar',
+                  builder: (context, state) {
+                    final id = state.pathParameters['id']!;
+                    final extra = state.extra;
+                    return VeterinarioFormPage(
+                      veterinarioId: id,
+                      initialVeterinario: extra is Veterinario ? extra : null,
+                    );
+                  },
+                ),
+              ],
+            ),
+            GoRoute(
               path: ':id',
               builder: (context, state) {
                 final id = state.pathParameters['id']!;
@@ -117,6 +144,18 @@ List<RouteBase> construirRutas() {
                   const ConfiguracionRecordatoriosPage(),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/inventario',
+          builder: (context, state) => const InventarioPage(),
+        ),
+        GoRoute(
+          path: '/ventas/nueva',
+          builder: (context, state) => const NuevaVentaPage(),
+        ),
+        GoRoute(
+          path: '/reportes',
+          builder: (context, state) => const ReportesPage(),
         ),
         GoRoute(
           path: '/consultas/nueva',
@@ -264,6 +303,24 @@ class HomeShell extends ConsumerWidget {
       conBadge: true,
     ),
     _NavItem(
+      route: '/inventario',
+      label: 'Inventario',
+      icon: Icons.inventory_2_outlined,
+      selectedIcon: Icons.inventory_2,
+    ),
+    _NavItem(
+      route: '/ventas/nueva',
+      label: 'Vender',
+      icon: Icons.point_of_sale_outlined,
+      selectedIcon: Icons.point_of_sale,
+    ),
+    _NavItem(
+      route: '/reportes',
+      label: 'Reportes',
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights,
+    ),
+    _NavItem(
       route: '/usuarios',
       label: 'Usuarios',
       icon: Icons.manage_accounts_outlined,
@@ -282,6 +339,12 @@ class HomeShell extends ConsumerWidget {
         return MatrizPermisos.puede(rol, Permiso.turnosVer);
       case '/recordatorios':
         return MatrizPermisos.puede(rol, Permiso.recordatoriosVer);
+      case '/inventario':
+        return MatrizPermisos.puede(rol, Permiso.inventarioVer);
+      case '/ventas/nueva':
+        return MatrizPermisos.puede(rol, Permiso.ventasCrear);
+      case '/reportes':
+        return MatrizPermisos.puede(rol, Permiso.reportesVer);
       case '/usuarios':
         return MatrizPermisos.puede(rol, Permiso.usuariosVer);
       default:
@@ -322,9 +385,24 @@ class HomeShell extends ConsumerWidget {
     final selected = _selectedIndex(items, location);
 
     return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('Vete'),
+        actions: [
+          IconButton(
+            key: const Key('cerrar_sesion'),
+            icon: const Icon(Icons.logout),
+            tooltip: 'Cerrar sesión',
+            onPressed: () => ref.read(sesionProvider.notifier).logout(),
+          ),
+        ],
+      ),
       body: child,
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected,
+        labelBehavior: items.length > 5
+            ? NavigationDestinationLabelBehavior.onlyShowSelected
+            : NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (i) => context.go(items[i].route),
         destinations: [
           for (final item in items)

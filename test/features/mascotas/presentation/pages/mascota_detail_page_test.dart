@@ -14,6 +14,8 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_p
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 import '../../../../helpers/sesion_test_helpers.dart';
 
@@ -56,6 +58,8 @@ class _ListProbe extends ConsumerWidget {
     );
   }
 }
+
+final _puedeDarDeBajaTest = StateProvider<bool>((ref) => true);
 
 final _testMascota = Mascota(
   id: 'mascota-1',
@@ -477,6 +481,46 @@ void main() {
       expect(find.byType(PopupMenuButton<String>), findsOneWidget);
       expect(find.text('Historia Clínica'), findsOneWidget);
       expect(find.text('Vacunación'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Acción denegada disparada igualmente: muestra mensaje y no muta (REQ-094)',
+        (tester) async {
+      final fakeDelete = _FakeDeleteMascotaUseCase();
+      final container = ProviderContainer(
+        overrides: [
+          ..._baseOverrides(sesion: sesionOverridesVeterinario()),
+          deleteMascotaUseCaseProvider.overrideWith((ref) => fakeDelete),
+          puedeProvider.overrideWith(
+            (ref, permiso) => permiso == Permiso.mascotasDarDeBaja
+                ? ref.watch(_puedeDarDeBajaTest)
+                : true,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const MascotaDetailPage(mascotaId: 'mascota-1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final popup = tester.widget<PopupMenuButton<String>>(
+        find.byType(PopupMenuButton<String>),
+      );
+      container.read(_puedeDarDeBajaTest.notifier).state = false;
+      popup.onSelected!('dar_baja');
+      await tester.pumpAndSettle();
+
+      expect(find.text('No tiene permisos para esta operación'), findsOneWidget);
+      expect(fakeDelete.deletedId, isNull);
+      expect(find.text('Confirmar baja'), findsNothing);
     });
   });
 }

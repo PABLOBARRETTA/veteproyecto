@@ -1,18 +1,14 @@
-import 'package:veteproyecto/features/usuarios/application/state/sesion_notifier.dart';
+﻿import 'package:veteproyecto/features/usuarios/application/state/sesion_notifier.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/exceptions/usuario_exceptions.dart';
+import 'package:veteproyecto/features/usuarios/domain/repositories/i_auth_repository.dart';
 import 'package:veteproyecto/features/usuarios/domain/repositories/i_usuarios_repository.dart';
-import 'package:veteproyecto/features/usuarios/domain/services/password_hasher.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/bootstrap_admin_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/iniciar_sesion_usecase.dart';
 
-/// Contraseña usada por los fakes de los tests.
 const String testPassword = 'Secreta123';
 
-/// Hasher liviano para que los tests no paguen 20.000 iteraciones.
-const PasswordHasher testHasher = PasswordHasher(iteraciones: 50);
-
-/// Construye un usuario con salt y hash reales derivados de [password].
 Usuario buildUsuario({
   String id = 'user-1',
   String nombre = 'Ana',
@@ -20,33 +16,29 @@ Usuario buildUsuario({
   RolUsuario rol = RolUsuario.administrador,
   bool activo = true,
   String password = testPassword,
-  PasswordHasher hasher = testHasher,
 }) {
-  final salt = hasher.generarSalt();
   return Usuario(
     id: id,
     nombre: nombre,
     email: email,
     rol: rol,
-    salt: salt,
-    passwordHash: hasher.hashear(password, salt),
     activo: activo,
     fechaAlta: DateTime(2024, 1, 1),
     fechaBaja: activo ? null : DateTime(2024, 2, 1),
   );
 }
 
-/// Repositorio en memoria que implementa [IUsuariosRepository].
 class FakeUsuariosRepository implements IUsuariosRepository {
   FakeUsuariosRepository({List<Usuario> usuarios = const []})
       : _usuarios = List<Usuario>.of(usuarios);
 
   final List<Usuario> _usuarios;
 
-  int saveCount = 0;
+  int createCount = 0;
+  int updateCount = 0;
 
   @override
-  bool get hayUsuarios => _usuarios.isNotEmpty;
+  Future<bool> hayUsuarios() async => _usuarios.isNotEmpty;
 
   @override
   Future<List<Usuario>> getAll() async => List<Usuario>.of(_usuarios);
@@ -69,14 +61,53 @@ class FakeUsuariosRepository implements IUsuariosRepository {
   }
 
   @override
-  Future<void> save(Usuario usuario) async {
-    saveCount++;
-    final index = _usuarios.indexWhere((u) => u.id == usuario.id);
-    if (index >= 0) {
-      _usuarios[index] = usuario;
-    } else {
-      _usuarios.add(usuario);
+  Future<Usuario> crear({
+    required String nombre,
+    required String email,
+    required String password,
+    required RolUsuario rol,
+  }) async {
+    final existente = await getByEmail(email);
+    if (existente != null) throw const EmailDuplicadoException();
+    createCount++;
+    final usuario = Usuario(
+      id: 'new-${_usuarios.length + 1}',
+      nombre: nombre,
+      email: email.trim().toLowerCase(),
+      rol: rol,
+      activo: true,
+      fechaAlta: DateTime(2024, 1, 1),
+    );
+    _usuarios.add(usuario);
+    return usuario;
+  }
+
+  @override
+  Future<Usuario> actualizar({
+    required String id,
+    required String nombre,
+    required String email,
+    required RolUsuario rol,
+    required bool activo,
+    DateTime? fechaBaja,
+    String? nuevaPassword,
+  }) async {
+    updateCount++;
+    final index = _usuarios.indexWhere((u) => u.id == id);
+    if (index < 0) {
+      throw const UsuarioValidationException('Usuario no encontrado');
     }
+    final dup = await getByEmail(email);
+    if (dup != null && dup.id != id) throw const EmailDuplicadoException();
+    final actualizado = _usuarios[index].copyWith(
+      nombre: nombre,
+      email: email.trim().toLowerCase(),
+      rol: rol,
+      activo: activo,
+      fechaBaja: fechaBaja,
+    );
+    _usuarios[index] = actualizado;
+    return actualizado;
   }
 
   @override
@@ -95,7 +126,6 @@ class FakeUsuariosRepository implements IUsuariosRepository {
   }
 }
 
-/// Fake de [IniciarSesionUseCase] configurable por test.
 class FakeIniciarSesionUseCase implements IniciarSesionUseCase {
   FakeIniciarSesionUseCase({this.usuario, this.error});
 
@@ -119,7 +149,44 @@ class FakeIniciarSesionUseCase implements IniciarSesionUseCase {
   }
 }
 
-/// Fake de [BootstrapAdminUseCase] configurable por test.
+class FakeAuthRepository implements IAuthRepository {
+  FakeAuthRepository({this.usuario, this.actual, this.error});
+
+  Usuario? usuario;
+  Usuario? actual;
+  Object? error;
+
+  String password = testPassword;
+  String? lastEmail;
+  String? lastPassword;
+  int loginCount = 0;
+  int logoutCount = 0;
+
+  @override
+  Future<Usuario> iniciarSesion({
+    required String email,
+    required String password,
+  }) async {
+    loginCount++;
+    lastEmail = email;
+    lastPassword = password;
+    if (error != null) throw error!;
+    if (usuario == null || password != this.password) {
+      throw const CredencialesInvalidasException();
+    }
+    return usuario!;
+  }
+
+  @override
+  Future<Usuario?> usuarioActual() async => actual ?? usuario;
+
+  @override
+  Future<void> cerrarSesion() async {
+    logoutCount++;
+    actual = null;
+  }
+}
+
 class FakeBootstrapAdminUseCase implements BootstrapAdminUseCase {
   FakeBootstrapAdminUseCase({this.usuario, this.error});
 
@@ -146,15 +213,19 @@ class FakeBootstrapAdminUseCase implements BootstrapAdminUseCase {
   }
 }
 
-/// Crea un [SesionNotifier] con use cases fake por defecto.
 SesionNotifier buildSesionNotifier({
   IniciarSesionUseCase? iniciarSesion,
   BootstrapAdminUseCase? bootstrapAdmin,
+  IAuthRepository? authRepository,
+  IUsuariosRepository? repository,
   bool hayUsuarios = false,
 }) {
   return SesionNotifier(
     iniciarSesion: iniciarSesion ?? FakeIniciarSesionUseCase(),
     bootstrapAdmin: bootstrapAdmin ?? FakeBootstrapAdminUseCase(),
+    authRepository: authRepository ?? FakeAuthRepository(),
+    repository: repository ?? FakeUsuariosRepository(),
     hayUsuarios: hayUsuarios,
   );
 }
+

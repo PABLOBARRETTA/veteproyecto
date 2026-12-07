@@ -1,49 +1,25 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:hive/hive.dart';
 import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
-import 'package:veteproyecto/core/services/storage_monitor.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
-import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
-import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
-import 'package:veteproyecto/features/mascotas/data/models/mascotas_table.dart';
+
+import '../../../../helpers/supabase_test_helpers.dart';
+
+/// Backend simulado de Supabase (ver [FakePostgrestBackend]); se reasigna en
+/// `setUp()` para que cada test arranque con la tabla vacía.
+late FakePostgrestBackend backend;
 
 Widget _buildPage({String mascotaId = 'mascota-1', Consulta? existing}) {
   return ProviderScope(
-    child: MaterialApp(
-      theme: AppTheme.darkTheme,
-      home: ConsultaFormPage(mascotaId: mascotaId, existingConsulta: existing),
-    ),
-  );
-}
-
-class _FakeStorageMonitor extends StorageMonitor {
-  final StorageCheckResult fixedResult;
-  _FakeStorageMonitor(this.fixedResult)
-      : super(mascotasDao: Object(), consultasDao: Object());
-
-  @override
-  Future<StorageCheckResult> canAddFiles(List<AttachmentFile> newFiles) async =>
-      fixedResult;
-}
-
-Widget _buildPageWithStorage(
-  StorageCheckResult result, {
-  String mascotaId = 'mascota-1',
-  Consulta? existing,
-}) {
-  return ProviderScope(
     overrides: [
-      storageMonitorProvider.overrideWithValue(_FakeStorageMonitor(result)),
+      supabaseClientProvider.overrideWithValue(backend.client),
     ],
     child: MaterialApp(
       theme: AppTheme.darkTheme,
@@ -54,12 +30,11 @@ Widget _buildPageWithStorage(
 
 /// Scrolls the button into view, then taps it.
 ///
-/// The tap + settle is wrapped in [WidgetTester.runAsync] because
-/// `_guardar()` performs real (unmocked) Hive I/O via the real
-/// `consultasRepositoryProvider`/`storageMonitorProvider`; without
-/// `runAsync`, that real I/O never resolves inside the fake-async test
-/// zone and dangling operations keep the process alive after the suite
-/// finishes (root cause of the tearDownAll hang on Windows).
+/// El tap + settle se envuelve en [WidgetTester.runAsync] porque `_guardar()`
+/// dispara llamadas HTTP (simuladas por [FakePostgrestBackend], sin red
+/// real) a través del `consultasRepositoryProvider`/`storageMonitorProvider`
+/// reales; sin `runAsync` esas operaciones async no se resuelven dentro de
+/// la fake-async test zone.
 Future<void> _tapGuardar(WidgetTester tester) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -77,35 +52,13 @@ Future<void> _tapGuardar(WidgetTester tester) async {
 }
 
 void main() {
-  late Directory tempDir;
-
-  setUpAll(() async {
-    // Deshabilitar descarga de fuentes en tests (evita hangs por red).
+  setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
-    tempDir = await Directory.systemTemp.createTemp('hive_consulta_form_test_');
-    Hive.init(tempDir.path);
-    final mascotasBox = await Hive.openBox('mascotas');
-    await Hive.openBox<Map>('consultas');
-
-    final mascota = MascotaCollection(
-      id: 'mascota-1',
-      nombre: 'Firulais',
-      propietarioId: 'prop-1',
-      sexo: Sexo.macho,
-      especie: Especie.perro,
-    );
-    await mascotasBox.put('mascota-1', mascota.toMap());
   });
 
-  tearDownAll(() async {
-    await Hive.close();
-    await Future.delayed(const Duration(milliseconds: 100));
-    try {
-      await tempDir.delete(recursive: true);
-    } catch (e) {
-      // Windows a veces no libera el handle a tiempo; no debe fallar el test por esto
-      debugPrint('Warning: no se pudo borrar tempDir (no crítico): $e');
-    }
+  setUp(() {
+    backend = FakePostgrestBackend('historias_clinicas');
+    backend.rowsFor('mascotas').add({'id': 'mascota-1'});
   });
 
   group('ConsultaFormPage', () {
@@ -317,10 +270,7 @@ void main() {
     }
 
     Map<String, dynamic> savedByMotivo(String motivo) {
-      final box = Hive.box<Map>('consultas');
-      return box.values
-          .map((e) => Map<String, dynamic>.from(e))
-          .firstWhere((m) => m['motivo'] == motivo);
+      return backend.rows.firstWhere((r) => r['motivo_consulta'] == motivo);
     }
 
     testWidgets('should persist selected tipoEvento and conditional fields',
@@ -340,8 +290,8 @@ void main() {
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Vacuna anual');
-      expect(saved['tipoEvento'], 'vacunacion');
-      expect(saved['loteVacuna'], 'L-2026-42');
+      expect(saved['tipo_evento'], 'vacunacion');
+      expect(saved['lote_vacuna'], 'L-2026-42');
     });
 
     testWidgets('should default to consulta_general when no tipo selected',
@@ -359,7 +309,7 @@ void main() {
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Control sin tipo');
-      expect(saved['tipoEvento'], 'consultaGeneral');
+      expect(saved['tipo_evento'], 'consultaGeneral');
     });
 
     testWidgets('should disable tipoEvento selector when estado=finalizada',
@@ -474,7 +424,7 @@ void main() {
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Vacuna con nombre');
-      expect(saved['nombreVacuna'], 'Rabia');
+      expect(saved['nombre_vacuna'], 'Rabia');
     });
 
     testWidgets('should load nombreVacuna in edit mode', (tester) async {
@@ -513,10 +463,7 @@ void main() {
     }
 
     Map<String, dynamic> savedByMotivo(String motivo) {
-      final box = Hive.box<Map>('consultas');
-      return box.values
-          .map((e) => Map<String, dynamic>.from(e))
-          .firstWhere((m) => m['motivo'] == motivo);
+      return backend.rows.firstWhere((r) => r['motivo_consulta'] == motivo);
     }
 
     testWidgets('should reject nombre de vacuna longer than 100 chars',
@@ -596,7 +543,7 @@ void main() {
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Vacuna con próxima dosis');
-      final persisted = saved['fechaVencimientoVacuna'] as String?;
+      final persisted = saved['fecha_vencimiento_vacuna'] as String?;
       final expectedDay = DateTime.now().add(const Duration(days: 1));
 
       expect(persisted, isNotNull);
@@ -680,10 +627,7 @@ void main() {
     }
 
     Map<String, dynamic> savedByMotivo(String motivo) {
-      final box = Hive.box<Map>('consultas');
-      return box.values
-          .map((e) => Map<String, dynamic>.from(e))
-          .firstWhere((m) => m['motivo'] == motivo);
+      return backend.rows.firstWhere((r) => r['motivo_consulta'] == motivo);
     }
 
     Consulta desparasitacion({
@@ -748,7 +692,7 @@ void main() {
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Desparasitación nueva');
-      final persisted = saved['fechaVencimientoDesparasitacion'] as String?;
+      final persisted = saved['fecha_vencimiento_desparasitacion'] as String?;
       final expectedDay = DateTime.now().add(const Duration(days: 1));
 
       expect(persisted, isNotNull);
@@ -779,6 +723,24 @@ void main() {
 
     testWidgets('should not persist refuerzo when tipoEvento changes',
         (tester) async {
+      // Pre-sembrar la fila para que el PATCH de update() la encuentre
+      // (el repositorio real solo actualiza filas que ya existen).
+      backend.rows.add({
+        'id': 'consulta-cambia-tipo',
+        'mascota_id': 'mascota-1',
+        'motivo_consulta': 'Desparasitación cambiada',
+        'veterinario_id': 'Dr. López',
+        'estado': 'pendiente',
+        'activa': true,
+        'fecha_alta': DateTime(2026, 8, 6).toIso8601String(),
+        'adjuntos': <String>[],
+        'fecha_atencion': DateTime(2026, 8, 6).toIso8601String(),
+        'tipo_evento': 'desparasitacion',
+        'producto_desparasitante': 'Antipulgas',
+        'fecha_vencimiento_desparasitacion':
+            DateTime(2027, 2, 10).toIso8601String(),
+      });
+
       await tester.pumpWidget(_buildPage(
         existing: desparasitacion(
           id: 'consulta-cambia-tipo',
@@ -798,63 +760,11 @@ void main() {
 
       await _tapGuardar(tester);
 
-      final box = Hive.box<Map>('consultas');
       final saved =
-          Map<String, dynamic>.from(box.get('consulta-cambia-tipo') as Map);
-      expect(saved['tipoEvento'], 'vacunacion');
-      expect(saved['fechaVencimientoDesparasitacion'], isNull);
+          backend.rows.firstWhere((r) => r['id'] == 'consulta-cambia-tipo');
+      expect(saved['tipo_evento'], 'vacunacion');
+      expect(saved['fecha_vencimiento_desparasitacion'], isNull);
     });
   });
 
-  group('ConsultaFormPage storage warning', () {
-    testWidgets('should show warning banner when storage between 35-40MB',
-        (tester) async {
-      final result = StorageCheckResult(
-        level: StorageWarningLevel.info,
-        currentSizeBytes: 36 * 1024 * 1024,
-        projectedSizeBytes: 36 * 1024 * 1024,
-        availableBytes: 4 * 1024 * 1024,
-        message: 'Almacenamiento: 36.0 MB / 40 MB usado.',
-      );
-      await tester.pumpWidget(_buildPageWithStorage(result));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('storage_warning_banner')), findsOneWidget);
-    });
-
-    testWidgets('should block VeteFilePicker button when storage exceeds 40MB',
-        (tester) async {
-      final result = StorageCheckResult(
-        level: StorageWarningLevel.error,
-        currentSizeBytes: 41 * 1024 * 1024,
-        projectedSizeBytes: 41 * 1024 * 1024,
-        availableBytes: 0,
-        message: 'Almacenamiento lleno (41.0 MB / 40 MB).',
-      );
-      await tester.pumpWidget(_buildPageWithStorage(result));
-      await tester.pumpAndSettle();
-
-      final filePicker =
-          tester.widget<VeteFilePicker>(find.byType(VeteFilePicker));
-      expect(filePicker.enabled, isFalse);
-    });
-
-    testWidgets(
-        'should show error banner with clear message when storage exceeds 40MB',
-        (tester) async {
-      final result = StorageCheckResult(
-        level: StorageWarningLevel.error,
-        currentSizeBytes: 41 * 1024 * 1024,
-        projectedSizeBytes: 41 * 1024 * 1024,
-        availableBytes: 0,
-        message: 'Almacenamiento lleno (41.0 MB / 40 MB).',
-      );
-      await tester.pumpWidget(_buildPageWithStorage(result));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('storage_error_banner')), findsOneWidget);
-      expect(
-          find.text('Almacenamiento lleno (41.0 MB / 40 MB).'), findsOneWidget);
-    });
-  });
 }

@@ -28,11 +28,22 @@ const Map<Permiso, List<bool>> _esperado = {
   Permiso.recordatoriosVer: [true, true, true],
   Permiso.recordatoriosEnviar: [true, true, true],
   Permiso.recordatoriosConfigurar: [true, false, false],
+  Permiso.reportesVer: [true, true, false],
   Permiso.usuariosVer: [true, false, false],
   Permiso.usuariosCrear: [true, false, false],
   Permiso.usuariosEditar: [true, false, false],
   Permiso.usuariosResetPassword: [true, false, false],
   Permiso.usuariosDarDeBaja: [true, false, false],
+  Permiso.veterinariosVer: [true, true, true],
+  Permiso.veterinariosCrear: [true, false, false],
+  Permiso.veterinariosEditar: [true, false, false],
+  Permiso.veterinariosDarDeBaja: [true, false, false],
+  Permiso.inventarioVer: [true, true, true],
+  Permiso.inventarioCrear: [true, false, false],
+  Permiso.inventarioEditar: [true, false, false],
+  Permiso.inventarioDarDeBaja: [true, false, false],
+  Permiso.inventarioVerCostos: [true, false, false],
+  Permiso.ventasCrear: [true, true, true],
 };
 
 const List<RolUsuario> _roles = [
@@ -43,15 +54,15 @@ const List<RolUsuario> _roles = [
 
 void main() {
   group('MatrizPermisos - REQ-091', () {
-    test('el catálogo tiene exactamente 27 permisos y la tabla los cubre', () {
-      expect(Permiso.values, hasLength(27));
+    test('el catálogo tiene exactamente 38 permisos y la tabla los cubre', () {
+      expect(Permiso.values, hasLength(38));
       expect(_esperado.keys.toSet(), Permiso.values.toSet());
     });
 
     for (var index = 0; index < _roles.length; index++) {
       final rol = _roles[index];
 
-      test('${rol.name}: matriz exhaustiva 27x1 contra REQ-091', () {
+      test('${rol.name}: matriz exhaustiva 38x1 contra REQ-091', () {
         for (final permiso in Permiso.values) {
           expect(
             MatrizPermisos.puede(rol, permiso),
@@ -84,9 +95,35 @@ void main() {
       final permisos = MatrizPermisos.de(RolUsuario.recepcionista);
 
       expect(permisos, isNot(contains(Permiso.historiaClinicaVer)));
+      expect(permisos, isNot(contains(Permiso.reportesVer)));
       expect(permisos, isNot(contains(Permiso.usuariosVer)));
       expect(permisos, isNot(contains(Permiso.mascotasEditar)));
       expect(permisos, contains(Permiso.mascotasCrear));
+    });
+
+    test('sólo el Administrador ve costos y gestiona el inventario', () {
+      for (final rol in [RolUsuario.veterinario, RolUsuario.recepcionista]) {
+        expect(
+          MatrizPermisos.puede(rol, Permiso.inventarioVerCostos),
+          isFalse,
+          reason: rol.name,
+        );
+        for (final permiso in [
+          Permiso.inventarioCrear,
+          Permiso.inventarioEditar,
+          Permiso.inventarioDarDeBaja,
+        ]) {
+          expect(
+            MatrizPermisos.puede(rol, permiso),
+            isFalse,
+            reason: '${rol.name} / ${permiso.name}',
+          );
+        }
+      }
+      expect(
+        MatrizPermisos.puede(RolUsuario.administrador, Permiso.inventarioVerCostos),
+        isTrue,
+      );
     });
 
     test('de() devuelve un conjunto inmutable', () {

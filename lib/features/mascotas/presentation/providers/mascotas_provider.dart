@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:veteproyecto/features/mascotas/data/datasources/mascotas_dao.dart';
-import 'package:veteproyecto/features/mascotas/data/repositories/mascotas_repository_impl.dart';
+import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
+import 'package:veteproyecto/features/mascotas/domain/repositories/i_mascotas_repository.dart';
+import 'package:veteproyecto/features/mascotas/infrastructure/repositories/mascotas_repository_supabase_impl.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/create_mascota_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/delete_mascota_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/get_mascota_by_id_usecase.dart';
@@ -13,11 +14,11 @@ import 'package:veteproyecto/features/mascotas/domain/usecases/search_mascotas_u
 import 'package:veteproyecto/features/mascotas/domain/usecases/update_mascota_usecase.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
-final mascotasDaoProvider = Provider<MascotasDao>((ref) => MascotasDao());
-
-final mascotasRepositoryProvider = Provider<MascotasRepositoryImpl>(
-  (ref) => MascotasRepositoryImpl(ref.read(mascotasDaoProvider)),
-);
+final mascotasRepositoryProvider = Provider<IMascotasRepository>((ref) {
+  return MascotasRepositorySupabaseImpl(
+    supabase: ref.watch(supabaseClientProvider),
+  );
+});
 
 final getMascotasUseCaseProvider = Provider<GetMascotasUseCase>(
   (ref) => GetMascotasUseCase(ref.read(mascotasRepositoryProvider)),

@@ -4,48 +4,61 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:veteproyecto/features/consultas/data/models/consulta_collection.dart';
-import 'package:veteproyecto/features/mascotas/data/models/mascotas_table.dart';
-import 'package:veteproyecto/features/mascotas/data/models/propietarios_table.dart';
-import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
-import 'package:veteproyecto/features/turnos/data/models/turno_collection.dart';
+import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
+import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
+
+import '../../../../helpers/supabase_test_helpers.dart';
+
+class MockTurnosRepository extends Mock implements ITurnosRepository {}
 
 void main() {
   late Directory tempDir;
   late ProviderContainer container;
+  late FakePostgrestBackend backend;
+  late MockTurnosRepository turnosRepository;
+  late List<Turno> turnos;
 
   setUpAll(() async {
-    tempDir =
-        await Directory.systemTemp.createTemp('hive_recordatorios_provider_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'supabase_recordatorios_provider_test_',
+    );
     Hive.init(tempDir.path);
-    Hive.registerAdapter(TurnoCollectionAdapter());
   });
 
   setUp(() async {
-    await Hive.openBox('mascotas');
-    await Hive.openBox('propietarios');
-    await Hive.openBox<Map>('consultas');
     await Hive.openBox<Map>('recordatorios');
-    await Hive.openBox<TurnoCollection>('turnos');
-    container = ProviderContainer();
+    backend = FakePostgrestBackend('historias_clinicas');
+    turnos = <Turno>[];
+    turnosRepository = MockTurnosRepository();
+    when(() => turnosRepository.getTurnosByRangoFecha(any(), any())).thenAnswer(
+      (invocation) async {
+        final inicio = invocation.positionalArguments[0] as DateTime;
+        final fin = invocation.positionalArguments[1] as DateTime;
+        return turnos
+            .where((t) =>
+                !t.fechaHoraInicio.isBefore(inicio) &&
+                t.fechaHoraInicio.isBefore(fin))
+            .toList();
+      },
+    );
+    container = ProviderContainer(
+      overrides: [
+        supabaseClientProvider.overrideWithValue(backend.client),
+        turnosRepositoryProvider.overrideWithValue(turnosRepository),
+      ],
+    );
   });
 
   tearDown(() async {
     container.dispose();
-    await Hive.box('mascotas').clear();
-    await Hive.box('propietarios').clear();
-    await Hive.box<Map>('consultas').clear();
     await Hive.box<Map>('recordatorios').clear();
-    await Hive.box<TurnoCollection>('turnos').clear();
-    await Hive.box('mascotas').close();
-    await Hive.box('propietarios').close();
-    await Hive.box<Map>('consultas').close();
     await Hive.box<Map>('recordatorios').close();
-    await Hive.box<TurnoCollection>('turnos').close();
   });
 
   tearDownAll(() async {
@@ -62,29 +75,29 @@ void main() {
     String id = 'p1',
     String telefono = '+54 9 11 1234-5678',
   }) async {
-    final propietario = PropietarioCollection(
-      id: id,
-      nombre: 'Ana',
-      apellido: 'Pérez',
-      telefono: telefono,
-      fechaAlta: DateTime(2026, 1, 1),
-    );
-    await Hive.box('propietarios').put(id, propietario.toMap());
+    backend.rowsFor('propietarios').add({
+      'id': id,
+      'nombre': 'Ana',
+      'apellido': 'Pérez',
+      'telefono': telefono,
+      'estado': true,
+      'fecha_alta': DateTime(2026, 1, 1).toIso8601String(),
+    });
   }
 
   Future<void> seedMascota({
     String id = 'm1',
     String propietarioId = 'p1',
   }) async {
-    final mascota = MascotaCollection(
-      id: id,
-      nombre: 'Firulais',
-      especie: Especie.perro,
-      sexo: Sexo.macho,
-      propietarioId: propietarioId,
-      fechaAlta: DateTime(2026, 1, 1),
-    );
-    await Hive.box('mascotas').put(id, mascota.toMap());
+    backend.rowsFor('mascotas').add({
+      'id': id,
+      'nombre': 'Firulais',
+      'especie': 'perro',
+      'sexo': 'macho',
+      'propietario_id': propietarioId,
+      'estado': true,
+      'fecha_alta': DateTime(2026, 1, 1).toIso8601String(),
+    });
   }
 
   Future<Turno> seedTurno({
@@ -99,10 +112,7 @@ void main() {
       fechaHoraFin: inicio.add(const Duration(hours: 1)),
       motivo: 'Control',
     );
-    await Hive.box<TurnoCollection>('turnos').put(
-          turno.id,
-          TurnoCollection.fromEntity(turno),
-        );
+    turnos.add(turno);
     return turno;
   }
 
@@ -110,21 +120,21 @@ void main() {
     String mascotaId = 'm1',
     required DateTime fechaVencimiento,
   }) async {
-    final consulta = ConsultaCollection(
-      id: 'c1',
-      mascotaId: mascotaId,
-      fechaConsulta: DateTime.now().subtract(const Duration(days: 30)),
-      motivo: 'Vacuna antirrábica',
-      veterinario: 'Dra. Ana',
-      adjuntos: const [],
-      estado: 'finalizada',
-      activa: true,
-      fechaAlta: DateTime.now().subtract(const Duration(days: 30)),
-      tipoEvento: 'vacunacion',
-      loteVacuna: 'L-001',
-      fechaVencimientoVacuna: fechaVencimiento,
-    );
-    await Hive.box<Map>('consultas').put(consulta.id, consulta.toMap());
+    final fechaConsulta = DateTime.now().subtract(const Duration(days: 30));
+    backend.rows.add({
+      'id': 'c1',
+      'mascota_id': mascotaId,
+      'fecha_atencion': fechaConsulta.toIso8601String(),
+      'motivo_consulta': 'Vacuna antirrábica',
+      'veterinario_id': 'Dra. Ana',
+      'adjuntos': [],
+      'estado': 'finalizada',
+      'activa': true,
+      'fecha_alta': fechaConsulta.toIso8601String(),
+      'tipo_evento': 'vacunacion',
+      'lote_vacuna': 'L-001',
+      'fecha_vencimiento_vacuna': fechaVencimiento.toIso8601String(),
+    });
   }
 
   group('configuracionProvider', () {

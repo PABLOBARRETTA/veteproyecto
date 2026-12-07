@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/exceptions/usuario_exceptions.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/actualizar_usuario_usecase.dart';
@@ -16,11 +16,11 @@ void main() {
         buildUsuario(id: 'vet-1', email: 'vet@vet.com', rol: RolUsuario.veterinario),
       ],
     );
-    useCase = ActualizarUsuarioUseCase(repository, testHasher);
+    useCase = ActualizarUsuarioUseCase(repository);
   });
 
   group('ActualizarUsuarioUseCase - REQ-081/082/083', () {
-    test('actualiza datos y normaliza email ǧnico', () async {
+    test('actualiza datos y normaliza email único', () async {
       final actualizado = await useCase(
         id: 'vet-1',
         nombre: '  Bruno  ',
@@ -31,6 +31,7 @@ void main() {
       expect(actualizado.nombre, 'Bruno');
       expect(actualizado.email, 'bruno@vet.com');
       expect(actualizado.rol, RolUsuario.recepcionista);
+      expect(repository.updateCount, 1);
     });
 
     test('rechaza email duplicado de otro usuario', () async {
@@ -45,37 +46,20 @@ void main() {
       expect(actualizado.email, 'vet@vet.com');
     });
 
-    test('resetea contrase��a con nueva salt/hash', () async {
-      final antes = await repository.getById('vet-1');
-      final actualizado = await useCase(
-        id: 'vet-1',
-        nuevaPassword: 'NuevaClave123',
-      );
-
-      expect(actualizado.salt, isNot(antes!.salt));
-      expect(actualizado.passwordHash, isNot(antes.passwordHash));
-      expect(
-        testHasher.verificar(
-            'NuevaClave123', actualizado.salt, actualizado.passwordHash),
-        isTrue,
-      );
-    });
-
-    test('rechaza contrase��a corta en reset', () async {
+    test('rechaza contraseña corta en reset', () async {
       await expectLater(
         useCase(id: 'vet-1', nuevaPassword: '12345'),
         throwsA(
           isA<UsuarioValidationException>().having(
             (e) => e.message,
             'message',
-            'La contrase��a debe tener al menos 8 caracteres',
+            'La contraseña debe tener al menos 8 caracteres',
           ),
         ),
       );
     });
 
-    test('no permite degradar o desactivar al ǧltimo administrador activo',
-        () async {
+    test('no permite degradar o desactivar al último administrador activo', () async {
       await expectLater(
         useCase(id: 'admin-1', rol: RolUsuario.veterinario),
         throwsA(isA<UltimoAdministradorException>()),

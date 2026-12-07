@@ -5,6 +5,10 @@ class Veterinario {
   final String id;
   final String nombre;
   final String? especialidad;
+  final String? matricula;
+  final String? telefono;
+  final String? email;
+  final String? usuarioId;
   final bool activo;
   final DateTime fechaAlta;
   final DateTime? fechaBaja;
@@ -13,6 +17,10 @@ class Veterinario {
     required this.id,
     required this.nombre,
     this.especialidad,
+    this.matricula,
+    this.telefono,
+    this.email,
+    this.usuarioId,
     required this.activo,
     required this.fechaAlta,
     this.fechaBaja,
@@ -26,12 +34,20 @@ class Veterinario {
   factory Veterinario.create({
     required String nombre,
     String? especialidad,
+    String? matricula,
+    String? telefono,
+    String? email,
+    String? usuarioId,
   }) {
     const uuid = Uuid();
     return Veterinario(
       id: uuid.v4(),
       nombre: nombre,
       especialidad: especialidad,
+      matricula: matricula,
+      telefono: telefono,
+      email: email,
+      usuarioId: usuarioId,
       activo: true,
       fechaAlta: DateTime.now(),
     );
@@ -42,6 +58,10 @@ class Veterinario {
     String? id,
     String? nombre,
     String? especialidad,
+    String? matricula,
+    String? telefono,
+    String? email,
+    String? usuarioId,
     bool? activo,
     DateTime? fechaAlta,
     DateTime? fechaBaja,
@@ -50,6 +70,10 @@ class Veterinario {
       id: id ?? this.id,
       nombre: nombre ?? this.nombre,
       especialidad: especialidad ?? this.especialidad,
+      matricula: matricula ?? this.matricula,
+      telefono: telefono ?? this.telefono,
+      email: email ?? this.email,
+      usuarioId: usuarioId ?? this.usuarioId,
       activo: activo ?? this.activo,
       fechaAlta: fechaAlta ?? this.fechaAlta,
       fechaBaja: fechaBaja ?? this.fechaBaja,

@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
+import 'package:veteproyecto/core/providers/storage_provider.dart';
 import 'package:veteproyecto/core/services/pdf_validation_service.dart';
-import 'package:veteproyecto/core/services/storage_monitor.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
@@ -91,7 +92,9 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _proximaCita = c?.proximaCita;
     _fechaVencimientoVacuna = c?.fechaVencimientoVacuna;
     _fechaVencimientoDesparasitacion = c?.fechaVencimientoDesparasitacion;
-    _adjuntos = [];
+    _adjuntos = (c?.adjuntos ?? const <String>[])
+        .map((url) => AttachmentFile.fromUrl(url, uploadedAt: c?.fechaAlta))
+        .toList();
   }
 
   @override
@@ -127,6 +130,24 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
         : 'Debe ser posterior a la fecha de consulta';
   }
 
+  Future<List<String>> _subirAdjuntosPendientes(String consultaId) async {
+    final storage = ref.read(supabaseStorageServiceProvider);
+    final urls = <String>[];
+    for (final adjunto in _adjuntos) {
+      if (adjunto.isPending) {
+        urls.add(await storage.subirAdjunto(
+          consultaId: consultaId,
+          filename: adjunto.filename,
+          bytes: adjunto.bytes!,
+          contentType: adjunto.contentType,
+        ));
+      } else {
+        urls.add(adjunto.url);
+      }
+    }
+    return urls;
+  }
+
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -139,6 +160,8 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       });
       return;
     }
+
+    
 
     // Safety gate 1: per-file PDF size limit — defense in depth, mirrors the
     // check already done at pick-time. Delega en la fuente única (REQ-027)
@@ -159,21 +182,23 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       }
     }
 
-    // Safety gate 2: aggregate storage pre-flight check (40MB hard limit)
-    final storageCheck =
-        await ref.read(storageMonitorProvider).canAddFiles(_adjuntos);
-    if (!storageCheck.canProceed) {
+    final existing = widget.existingConsulta;
+    final id = existing?.id ?? const Uuid().v4();
+
+    late List<String> adjuntoUrls;
+    try {
+      adjuntoUrls = await _subirAdjuntosPendientes(id);
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(storageCheck.message)),
+          SnackBar(content: Text(ErrorFormatter.toUserMessage(e))),
         );
       }
       return;
     }
 
-    final existing = widget.existingConsulta;
     final consulta = Consulta(
-      id: existing?.id ?? const Uuid().v4(),
+      id: id,
       mascotaId: widget.mascotaId,
       fechaConsulta: _fechaConsulta,
       motivo: _motivoController.text.trim(),
@@ -191,7 +216,7 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
           : _observacionesController.text.trim(),
       veterinario: _veterinarioController.text.trim(),
       proximaCita: _proximaCita,
-      adjuntos: _adjuntos.map((a) => a.base64Data).toList(),
+      adjuntos: adjuntoUrls,
       estado: _estado,
       activa: true,
       fechaAlta: existing?.fechaAlta ?? DateTime.now(),
@@ -228,12 +253,13 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
         await repository.create(consulta);
       }
       ref.invalidate(consultasByMascotaProvider(widget.mascotaId));
+      ref.invalidate(consultaDetailProvider(consulta.id));
       invalidateRecordatorios(ref.invalidate);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(ErrorFormatter.toUserMessage(e))),
         );
       }
     }
@@ -242,9 +268,6 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<VeteColors>()!;
-    final storageCheckAsync = ref.watch(storageCheckProvider(_adjuntos));
-    final storageError =
-        storageCheckAsync.value?.level == StorageWarningLevel.error;
 
     return Scaffold(
       appBar: VeteAppBar(
@@ -691,43 +714,10 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                 ),
               ),
               const SizedBox(height: VeteSpacing.lg),
-              storageCheckAsync.when(
-                data: (result) {
-                  if (result.level == StorageWarningLevel.error) {
-                    return Container(
-                      key: const Key('storage_error_banner'),
-                      padding: const EdgeInsets.all(VeteSpacing.md),
-                      margin: const EdgeInsets.only(bottom: VeteSpacing.md),
-                      decoration: BoxDecoration(
-                        color: colors.error,
-                        borderRadius: BorderRadius.circular(VeteRadii.sm),
-                      ),
-                      child: Text(result.message,
-                          style: TextStyle(color: colors.onPrimary)),
-                    );
-                  }
-                  if (result.level == StorageWarningLevel.info) {
-                    return Container(
-                      key: const Key('storage_warning_banner'),
-                      padding: const EdgeInsets.all(VeteSpacing.md),
-                      margin: const EdgeInsets.only(bottom: VeteSpacing.md),
-                      decoration: BoxDecoration(
-                        color: colors.warning,
-                        borderRadius: BorderRadius.circular(VeteRadii.sm),
-                      ),
-                      child: Text(result.message,
-                          style: TextStyle(color: colors.onPrimary)),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-                loading: () => const SizedBox.shrink(),
-                error: (_, __) => const SizedBox.shrink(),
-              ),
               VeteFilePicker(
                 initialFiles: _adjuntos,
                 maxFiles: 5,
-                enabled: _isEditable('adjuntos') && !storageError,
+                enabled: _isEditable('adjuntos'),
                 onFilesChanged: (files) => setState(() => _adjuntos = files),
               ),
               const SizedBox(height: VeteSpacing.lg),

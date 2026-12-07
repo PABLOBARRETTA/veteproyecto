@@ -61,5 +61,22 @@ void main() {
 
       expect(resultado, isFalse);
     });
+
+    test('callGrupo construye un único deep link consolidado', () async {
+      Uri? lanzada;
+      final useCase = AbrirWhatsAppUseCase(
+        launcher: (uri) async {
+          lanzada = uri;
+          return true;
+        },
+      );
+
+      final resultado = await useCase.callGrupo([_alerta(), _alerta()]);
+
+      expect(resultado, isTrue);
+      expect(lanzada!.host, 'wa.me');
+      expect(lanzada!.path, '/5491112345678');
+      expect(lanzada!.queryParameters['text'], contains('te recordamos'));
+    });
   });
 }

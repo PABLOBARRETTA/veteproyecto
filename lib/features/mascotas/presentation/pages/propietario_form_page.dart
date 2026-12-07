@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_spacing.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
@@ -81,7 +82,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorCarga = 'Error al cargar el cliente: $e';
+        _errorCarga = ErrorFormatter.toUserMessage(e);
         _cargandoPropietario = false;
       });
     }
@@ -180,7 +181,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al guardar el cliente: $e'),
+            content: Text(ErrorFormatter.toUserMessage(e)),
             backgroundColor: Colors.red,
           ),
         );

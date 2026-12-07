@@ -7,6 +7,10 @@ abstract class IListaEsperaRepository {
   Future<void> create(ListaEsperaEntry entry);
   Future<ListaEsperaEntry?> getById(String id);
 
+  /// Actualiza una entrada existente (mismo [ListaEsperaEntry.id]).
+  /// Lanza `ListaEsperaEntryNotFoundException` si el id no existe.
+  Future<void> update(ListaEsperaEntry entry);
+
   /// Candidatos en estado `esperando`, orden FIFO por fechaSolicitud ASC.
   /// Si [veterinarioId] se pasa, prioriza entries con ese veterinarioId o
   /// veterinarioId == null (sin preferencia); si es null, devuelve todos los

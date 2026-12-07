@@ -4,45 +4,65 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/data/models/lista_espera_entry_collection.dart';
-import 'package:veteproyecto/features/turnos/data/models/turno_collection.dart';
-import 'package:veteproyecto/features/turnos/data/models/veterinario_collection.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/confirm_turno_usecase.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/mark_turno_atendido_usecase.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
+
+import '../../../../helpers/supabase_test_helpers.dart';
+
+Map<String, dynamic> _turnoRow(Turno turno) => {
+      'id': turno.id,
+      'mascota_id': turno.mascotaId,
+      'veterinario_id': turno.veterinarioId,
+      'fecha_hora_inicio': turno.fechaHoraInicio.toIso8601String(),
+      'fecha_hora_fin': turno.fechaHoraFin.toIso8601String(),
+      'estado': turno.estado.name,
+      'motivo': turno.motivo,
+      'fecha_alta': turno.fechaAlta.toIso8601String(),
+    };
+
+Map<String, dynamic> _veterinarioRow(Veterinario veterinario) => {
+      'id': veterinario.id,
+      'nombre': veterinario.nombre,
+      'usuario_id': veterinario.usuarioId,
+      'activo': veterinario.activo,
+      'fecha_alta': veterinario.fechaAlta.toIso8601String(),
+    };
 
 void main() {
   late Directory tempDir;
   late ProviderContainer container;
+  late FakePostgrestBackend backend;
 
   setUpAll(() async {
-    tempDir = await Directory.systemTemp.createTemp('hive_turnos_provider_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'supabase_turnos_provider_test_',
+    );
     Hive.init(tempDir.path);
-    Hive.registerAdapter(VeterinarioCollectionAdapter());
-    Hive.registerAdapter(TurnoCollectionAdapter());
     Hive.registerAdapter(ListaEsperaEntryCollectionAdapter());
   });
 
   setUp(() async {
-    await Hive.openBox('mascotas');
-    await Hive.openBox<VeterinarioCollection>('veterinarios');
-    await Hive.openBox<TurnoCollection>('turnos');
     await Hive.openBox<ListaEsperaEntryCollection>('lista_espera');
-    container = ProviderContainer();
+    backend = FakePostgrestBackend('turnos');
+    container = ProviderContainer(
+      overrides: [
+        supabaseClientProvider.overrideWithValue(backend.client),
+      ],
+    );
   });
 
   tearDown(() async {
     container.dispose();
-    await Hive.box('mascotas').clear();
-    await Hive.box<VeterinarioCollection>('veterinarios').clear();
-    await Hive.box<TurnoCollection>('turnos').clear();
     await Hive.box<ListaEsperaEntryCollection>('lista_espera').clear();
-    await Hive.box('mascotas').close();
-    await Hive.box<VeterinarioCollection>('veterinarios').close();
-    await Hive.box<TurnoCollection>('turnos').close();
     await Hive.box<ListaEsperaEntryCollection>('lista_espera').close();
   });
 
@@ -52,12 +72,11 @@ void main() {
     try {
       await tempDir.delete(recursive: true);
     } catch (e) {
-      // Windows a veces no libera el handle a tiempo; no debe fallar el test por esto
       debugPrint('Warning: no se pudo borrar tempDir (no crítico): $e');
     }
   });
 
-  test('resuelve la cadena DAO→repositorio→caso de uso sin errores', () {
+  test('resuelve la cadena repositorio→caso de uso sin errores', () {
     expect(() => container.read(createTurnoUseCaseProvider), returnsNormally);
     expect(() => container.read(rescheduleTurnoUseCaseProvider), returnsNormally);
     expect(() => container.read(cancelTurnoUseCaseProvider), returnsNormally);
@@ -131,7 +150,7 @@ void main() {
   });
 
   group('turnoByIdProvider (REQ-002)', () {
-    test('devuelve el turno sembrado en la caja temporal', () async {
+    test('devuelve el turno sembrado en el backend', () async {
       final turno = Turno.create(
         mascotaId: 'm1',
         veterinarioId: 'v1',
@@ -139,8 +158,7 @@ void main() {
         fechaHoraFin: DateTime(2026, 5, 1, 11),
         motivo: 'Control',
       );
-      await Hive.box<TurnoCollection>('turnos')
-          .put(turno.id, TurnoCollection.fromEntity(turno));
+      backend.rowsFor('turnos').add(_turnoRow(turno));
 
       final resultado =
           await container.read(turnoByIdProvider(turno.id).future);
@@ -158,17 +176,14 @@ void main() {
   });
 
   group('veterinarioByIdProvider', () {
-    test('devuelve el veterinario sembrado en la caja temporal', () async {
+    test('devuelve el veterinario sembrado en el backend', () async {
       final veterinario = Veterinario(
         id: 'v1',
         nombre: 'Dra. Ana',
         activo: true,
         fechaAlta: DateTime(2026, 1, 1),
       );
-      await Hive.box<VeterinarioCollection>('veterinarios').put(
-        veterinario.id,
-        VeterinarioCollection.fromEntity(veterinario),
-      );
+      backend.rowsFor('veterinarios').add(_veterinarioRow(veterinario));
 
       final resultado =
           await container.read(veterinarioByIdProvider('v1').future);
@@ -181,6 +196,62 @@ void main() {
     test('devuelve null para un id inexistente', () async {
       final resultado =
           await container.read(veterinarioByIdProvider('no-existe').future);
+      expect(resultado, isNull);
+    });
+  });
+
+  group('veterinarioActualProvider', () {
+    test('vincula el id del usuario con el usuarioId del veterinario', () async {
+      final veterinario = Veterinario(
+        id: 'v-usuario',
+        nombre: 'Dra. Ana',
+        usuarioId: 'u-vet',
+        activo: true,
+        fechaAlta: DateTime(2026, 1, 1),
+      );
+      backend.rowsFor('veterinarios').add(_veterinarioRow(veterinario));
+      final usuario = Usuario(
+        id: 'u-vet',
+        nombre: 'Ana',
+        email: 'ana@vet.com',
+        rol: RolUsuario.veterinario,
+        fechaAlta: DateTime(2026, 1, 1),
+      );
+      final localContainer = ProviderContainer(
+        overrides: [
+          usuarioActualProvider.overrideWithValue(usuario),
+          supabaseClientProvider.overrideWithValue(backend.client),
+        ],
+      );
+      addTearDown(localContainer.dispose);
+
+      final resultado =
+          await localContainer.read(veterinarioActualProvider.future);
+
+      expect(resultado, isNotNull);
+      expect(resultado!.id, veterinario.id);
+    });
+
+    test('devuelve null cuando el usuario no tiene veterinario vinculado',
+        () async {
+      final usuario = Usuario(
+        id: 'u-sin-vet',
+        nombre: 'Luis',
+        email: 'luis@vet.com',
+        rol: RolUsuario.veterinario,
+        fechaAlta: DateTime(2026, 1, 1),
+      );
+      final localContainer = ProviderContainer(
+        overrides: [
+          usuarioActualProvider.overrideWithValue(usuario),
+          supabaseClientProvider.overrideWithValue(backend.client),
+        ],
+      );
+      addTearDown(localContainer.dispose);
+
+      final resultado =
+          await localContainer.read(veterinarioActualProvider.future);
+
       expect(resultado, isNull);
     });
   });

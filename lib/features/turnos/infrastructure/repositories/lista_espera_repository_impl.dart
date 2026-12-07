@@ -23,6 +23,11 @@ class ListaEsperaRepositoryImpl implements IListaEsperaRepository {
   }
 
   @override
+  Future<void> update(ListaEsperaEntry entry) async {
+    await _dao.update(ListaEsperaEntryCollection.fromEntity(entry));
+  }
+
+  @override
   Future<List<ListaEsperaEntry>> getCandidatos({String? veterinarioId}) async {
     final collections = _dao.getCandidatos(veterinarioId: veterinarioId);
     return collections.map((c) => c.toEntity()).toList();

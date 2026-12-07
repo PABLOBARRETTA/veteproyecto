@@ -21,6 +21,8 @@ class _StubListaEsperaRepository implements IListaEsperaRepository {
   @override
   Future<void> create(ListaEsperaEntry entry) async {}
   @override
+  Future<void> update(ListaEsperaEntry entry) async {}
+  @override
   Future<ListaEsperaEntry?> getById(String id) async => null;
   @override
   Future<List<ListaEsperaEntry>> getCandidatos({String? veterinarioId}) async => [];
@@ -133,7 +135,13 @@ Widget _buildHarness({
   return ProviderScope(
     overrides: [
       promoteListaEsperaEntryUseCaseProvider.overrideWithValue(useCase),
-      promocionPropuestaProvider.overrideWith((ref) => propuestaInicial),
+      promocionesDisponiblesProvider.overrideWith(
+        (ref) => Stream.value(
+          propuestaInicial == null
+              ? const <PromocionPropuesta>[]
+              : [propuestaInicial],
+        ),
+      ),
     ],
     child: MaterialApp(
       theme: AppTheme.darkTheme,
@@ -217,7 +225,7 @@ void main() {
       expect(useCase.lastCall!.veterinarioId, 'v1');
       expect(useCase.lastCall!.inicio, _turnoLiberado.fechaHoraInicio);
       expect(useCase.lastCall!.fin, _turnoLiberado.fechaHoraFin);
-      // Tras el éxito, la propuesta se limpia y el panel desaparece.
+      // Tras el éxito, se oculta localmente y el panel desaparece.
       expect(find.byKey(const Key('lista_espera_panel')), findsNothing);
     });
 
@@ -250,7 +258,9 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('btn_descartar_propuesta')));
+      await tester.tap(
+        find.byKey(Key('btn_descartar_propuesta_${_turnoLiberado.id}')),
+      );
       await tester.pumpAndSettle();
 
       expect(useCase.callCount, 0);
@@ -273,7 +283,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(useCase.callCount, 1);
-      expect(find.byKey(const Key('lista_espera_error')), findsOneWidget);
+      expect(
+        find.byKey(Key('lista_espera_error_${_turnoLiberado.id}')),
+        findsOneWidget,
+      );
       expect(
         find.text('El slot liberado ya no está disponible'),
         findsOneWidget,

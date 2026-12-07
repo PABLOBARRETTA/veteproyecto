@@ -1,4 +1,4 @@
-import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
+﻿import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/repositories/i_usuarios_repository.dart';
 
 class ListarUsuariosUseCase {

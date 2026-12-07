@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/exceptions/usuario_exceptions.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/crear_usuario_usecase.dart';
@@ -11,11 +11,11 @@ void main() {
 
   setUp(() {
     repository = FakeUsuariosRepository();
-    useCase = CrearUsuarioUseCase(repository, testHasher);
+    useCase = CrearUsuarioUseCase(repository);
   });
 
   group('CrearUsuarioUseCase - REQ-081/082', () {
-    test('crea usuario con email normalizado y hash', () async {
+    test('crea usuario con email normalizado', () async {
       final usuario = await useCase(
         nombre: ' Ana ',
         email: '  ANA@VET.COM ',
@@ -27,19 +27,14 @@ void main() {
       expect(usuario.email, 'ana@vet.com');
       expect(usuario.rol, RolUsuario.recepcionista);
       expect(usuario.activo, isTrue);
-      expect(usuario.passwordHash, isNot(contains(testPassword)));
-      expect(
-        testHasher.verificar(testPassword, usuario.salt, usuario.passwordHash),
-        isTrue,
-      );
-      expect(repository.saveCount, 1);
+      expect(repository.createCount, 1);
     });
 
-    test('rechaza email duplicado ignorando mayǧsculas', () async {
+    test('rechaza email duplicado ignorando mayúsculas', () async {
       repository = FakeUsuariosRepository(
         usuarios: [buildUsuario(email: 'ana@vet.com')],
       );
-      useCase = CrearUsuarioUseCase(repository, testHasher);
+      useCase = CrearUsuarioUseCase(repository);
 
       await expectLater(
         useCase(
@@ -50,10 +45,10 @@ void main() {
         ),
         throwsA(isA<EmailDuplicadoException>()),
       );
-      expect(repository.saveCount, 0);
+      expect(repository.createCount, 0);
     });
 
-    test('rechaza contrase��a corta', () async {
+    test('rechaza contraseña corta', () async {
       await expectLater(
         useCase(
           nombre: 'Ana',
@@ -65,13 +60,13 @@ void main() {
           isA<UsuarioValidationException>().having(
             (e) => e.message,
             'message',
-            'La contrase��a debe tener al menos 8 caracteres',
+            'La contraseña debe tener al menos 8 caracteres',
           ),
         ),
       );
     });
 
-    test('rechaza nombre vac��o y email invǭlido', () async {
+    test('rechaza nombre vacío y email inválido', () async {
       await expectLater(
         useCase(
           nombre: '  ',
@@ -92,7 +87,7 @@ void main() {
           isA<UsuarioValidationException>().having(
             (e) => e.message,
             'message',
-            'El email no es vǭlido',
+            'El email no es válido',
           ),
         ),
       );

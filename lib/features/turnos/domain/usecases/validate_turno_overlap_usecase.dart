@@ -4,6 +4,8 @@ import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 ///
 /// Sin dependencias de Hive/Flutter — 100% testeable en aislamiento.
 class ValidateTurnoOverlapUseCase {
+  const ValidateTurnoOverlapUseCase();
+
   /// Devuelve `true` si [propuesto] solapa con algún turno activo de [existentes].
   ///
   /// - Solapamiento estricto de intervalos `[inicio, fin)`: turnos contiguos

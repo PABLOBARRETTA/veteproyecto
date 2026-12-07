@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// Tipos de archivos adjuntos soportados
 enum AttachmentType {
   /// Imágenes (JPG, PNG)
@@ -28,32 +30,62 @@ extension AttachmentTypeExtension on AttachmentType {
         throw ArgumentError('Tipo de adjunto inválido: $json');
     }
   }
+
+  static AttachmentType fromFilename(String filename) {
+    final nombre = filename.split(RegExp(r'[\\/]')).last.toLowerCase();
+    return nombre.endsWith('.pdf') ? AttachmentType.pdf : AttachmentType.image;
+  }
 }
 
-/// Helper class para archivos adjuntos en consultas
+/// Helper class para archivos adjuntos en consultas.
+///
+/// [bytes] se usa mientras el archivo está pendiente de subida; [url] contiene
+/// la URL pública devuelta por Supabase Storage una vez persistido.
 class AttachmentFile {
-  final String base64Data;
+  final String url;
+  final Uint8List? bytes;
   final String filename;
   final AttachmentType type;
   final int sizeBytes;
   final DateTime uploadedAt;
 
   AttachmentFile({
-    required this.base64Data,
+    this.url = '',
+    this.bytes,
     required this.filename,
     required this.type,
     required this.sizeBytes,
     required this.uploadedAt,
   });
 
+  factory AttachmentFile.fromUrl(
+    String url, {
+    String? filename,
+    AttachmentType? type,
+    int sizeBytes = 0,
+    DateTime? uploadedAt,
+  }) {
+    return AttachmentFile(
+      url: url,
+      filename: filename ?? 'adjunto',
+      type: type ?? AttachmentTypeExtension.fromFilename(url),
+      sizeBytes: sizeBytes,
+      uploadedAt: uploadedAt ?? DateTime.now(),
+    );
+  }
+
+  bool get isPending => bytes != null && url.isEmpty;
+
+  String? get contentType =>
+      type == AttachmentType.pdf ? 'application/pdf' : 'image/jpeg';
+
   /// Retorna el tamaño estimado de almacenamiento en bytes
-  /// (basado en la longitud del string base64)
-  int get estimatedStorageBytes => base64Data.length;
+  int get estimatedStorageBytes => sizeBytes;
 
   /// Serializa a Map para persistencia
   Map<String, dynamic> toMap() {
     return {
-      'base64Data': base64Data,
+      'url': url,
       'filename': filename,
       'type': type.toJson(),
       'sizeBytes': sizeBytes,
@@ -64,12 +96,15 @@ class AttachmentFile {
   /// Deserializa desde Map
   factory AttachmentFile.fromMap(Map<String, dynamic> map) {
     return AttachmentFile(
-      base64Data: map['base64Data'] as String,
-      filename: map['filename'] as String,
-      type: AttachmentTypeExtension.fromJson(map['type'] as String),
-      sizeBytes: map['sizeBytes'] as int,
-      uploadedAt: DateTime.parse(map['uploadedAt'] as String),
+      url: map['url'] as String? ?? '',
+      filename: map['filename'] as String? ?? 'adjunto',
+      type: map['type'] != null
+          ? AttachmentTypeExtension.fromJson(map['type'] as String)
+          : AttachmentType.image,
+      sizeBytes: map['sizeBytes'] as int? ?? 0,
+      uploadedAt: map['uploadedAt'] != null
+          ? DateTime.parse(map['uploadedAt'] as String)
+          : DateTime.now(),
     );
   }
 }
-

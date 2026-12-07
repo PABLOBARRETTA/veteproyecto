@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_spacing.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
@@ -78,7 +79,7 @@ class _UsuarioFormPageState extends ConsumerState<UsuarioFormPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorCarga = 'Error al cargar el usuario: $e';
+        _errorCarga = ErrorFormatter.toUserMessage(e);
         _cargando = false;
       });
     }
@@ -86,7 +87,7 @@ class _UsuarioFormPageState extends ConsumerState<UsuarioFormPage> {
 
   String _displayError(Object error) {
     if (error is UsuarioException) return error.message;
-    return 'Error al guardar: $error';
+    return ErrorFormatter.toUserMessage(error);
   }
 
   Future<void> _guardar() async {

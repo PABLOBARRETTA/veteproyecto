@@ -10,6 +10,8 @@ void main() {
   ProviderContainer buildContainer({
     FakeIniciarSesionUseCase? iniciarSesion,
     FakeBootstrapAdminUseCase? bootstrapAdmin,
+    FakeAuthRepository? authRepository,
+    FakeUsuariosRepository? repository,
     bool hayUsuarios = false,
   }) {
     return ProviderContainer(
@@ -18,6 +20,8 @@ void main() {
           (ref) => buildSesionNotifier(
             iniciarSesion: iniciarSesion,
             bootstrapAdmin: bootstrapAdmin,
+            authRepository: authRepository,
+            repository: repository,
             hayUsuarios: hayUsuarios,
           ),
         ),
@@ -127,6 +131,83 @@ void main() {
             ),
         throwsA(isA<UsuarioValidationException>()),
       );
+
+      expect(container.read(sesionProvider).usuario, isNull);
+    });
+
+    test('reiniciar la app pierde la sesión en memoria (REQ-062)', () async {
+      final usuario = buildUsuario();
+      final fake = FakeIniciarSesionUseCase(usuario: usuario);
+      final primera = buildContainer(iniciarSesion: fake, hayUsuarios: true);
+      await primera.read(sesionProvider.notifier).login(
+            email: usuario.email,
+            password: testPassword,
+          );
+      expect(primera.read(sesionProvider).autenticado, isTrue);
+      primera.dispose();
+
+      final reiniciada = buildContainer(hayUsuarios: true);
+      addTearDown(reiniciada.dispose);
+
+      final estado = reiniciada.read(sesionProvider);
+      expect(estado.usuario, isNull);
+      expect(estado.autenticado, isFalse);
+      expect(estado.hayUsuarios, isTrue);
+    });
+
+    test('revalidarSesion refleja el cambio de rol (REQ-095)', () async {
+      final admin = buildUsuario(rol: RolUsuario.administrador);
+      final authRepository = FakeAuthRepository(usuario: admin);
+      final fake = FakeIniciarSesionUseCase(usuario: admin);
+      final container = buildContainer(
+        iniciarSesion: fake,
+        authRepository: authRepository,
+        repository: FakeUsuariosRepository(usuarios: [admin]),
+        hayUsuarios: true,
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(sesionProvider.notifier);
+      await notifier.login(email: admin.email, password: testPassword);
+      authRepository.actual = admin.copyWith(rol: RolUsuario.veterinario);
+
+      await notifier.revalidarSesion();
+
+      final state = container.read(sesionProvider);
+      expect(state.usuario?.rol, RolUsuario.veterinario);
+      expect(state.autenticado, isTrue);
+    });
+
+    test('revalidarSesion cierra la sesión si el usuario fue dado de baja '
+        '(REQ-095)', () async {
+      final usuario = buildUsuario();
+      final authRepository = FakeAuthRepository(usuario: usuario);
+      final fake = FakeIniciarSesionUseCase(usuario: usuario);
+      final container = buildContainer(
+        iniciarSesion: fake,
+        authRepository: authRepository,
+        repository: FakeUsuariosRepository(usuarios: [usuario]),
+        hayUsuarios: true,
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(sesionProvider.notifier);
+      await notifier.login(email: usuario.email, password: testPassword);
+      authRepository.actual = usuario.copyWith(activo: false);
+
+      await notifier.revalidarSesion();
+
+      final state = container.read(sesionProvider);
+      expect(state.usuario, isNull);
+      expect(state.autenticado, isFalse);
+      expect(state.hayUsuarios, isTrue);
+    });
+
+    test('revalidarSesion sin sesión no hace nada (REQ-095)', () async {
+      final container = buildContainer(hayUsuarios: true);
+      addTearDown(container.dispose);
+
+      await container.read(sesionProvider.notifier).revalidarSesion();
 
       expect(container.read(sesionProvider).usuario, isNull);
     });

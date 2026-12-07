@@ -1,46 +1,49 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive/hive.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:veteproyecto/config/env.dart';
+import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/features/usuarios/application/state/sesion_notifier.dart';
-import 'package:veteproyecto/features/usuarios/data/models/usuario_collection.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/repositories/i_auth_repository.dart';
 import 'package:veteproyecto/features/usuarios/domain/repositories/i_usuarios_repository.dart';
 import 'package:veteproyecto/features/usuarios/domain/roles/matriz_permisos.dart';
-import 'package:veteproyecto/features/usuarios/domain/services/password_hasher.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/actualizar_usuario_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/bootstrap_admin_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/crear_usuario_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/dar_de_baja_usuario_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/iniciar_sesion_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/listar_usuarios_usecase.dart';
-import 'package:veteproyecto/features/usuarios/infrastructure/persistence/usuarios_dao.dart';
-import 'package:veteproyecto/features/usuarios/infrastructure/repositories/usuarios_repository_impl.dart';
+import 'package:veteproyecto/features/usuarios/infrastructure/datasources/auth_supabase_datasource.dart';
+import 'package:veteproyecto/features/usuarios/infrastructure/repositories/auth_repository_impl.dart';
+import 'package:veteproyecto/features/usuarios/infrastructure/repositories/usuarios_repository_supabase_impl.dart';
 
-/// DAO sobre la caja `usuarios`, abierta en `openHiveDatabase()` antes de
-/// `runApp` (Slice 2).
-final usuariosDaoProvider = Provider<UsuariosDao>((ref) {
-  return UsuariosDao(Hive.box<UsuarioCollection>('usuarios'));
+final authSupabaseDataSourceProvider = Provider<AuthSupabaseDataSource>((ref) {
+  return AuthSupabaseDataSource(
+    supabase: ref.watch(supabaseClientProvider),
+    supabaseUrl: Env.supabaseUrl,
+    supabaseAnonKey: Env.supabaseAnonKey,
+  );
 });
 
 final usuariosRepositoryProvider = Provider<IUsuariosRepository>((ref) {
-  return UsuariosRepositoryImpl(ref.read(usuariosDaoProvider));
+  return UsuariosRepositorySupabaseImpl(
+    supabase: ref.watch(supabaseClientProvider),
+    auth: ref.watch(authSupabaseDataSourceProvider),
+  );
 });
 
-final passwordHasherProvider = Provider<PasswordHasher>((ref) {
-  return const PasswordHasher();
+final authRepositoryProvider = Provider<IAuthRepository>((ref) {
+  return AuthRepositoryImpl(ref.watch(authSupabaseDataSourceProvider));
 });
 
 final iniciarSesionUseCaseProvider = Provider<IniciarSesionUseCase>((ref) {
-  return IniciarSesionUseCase(
-    ref.read(usuariosRepositoryProvider),
-    ref.read(passwordHasherProvider),
-  );
+  return IniciarSesionUseCase(ref.read(authRepositoryProvider));
 });
 
 final bootstrapAdminUseCaseProvider = Provider<BootstrapAdminUseCase>((ref) {
   return BootstrapAdminUseCase(
     ref.read(usuariosRepositoryProvider),
-    ref.read(passwordHasherProvider),
+    ref.read(authSupabaseDataSourceProvider),
   );
 });
 
@@ -49,22 +52,14 @@ final listarUsuariosUseCaseProvider = Provider<ListarUsuariosUseCase>((ref) {
 });
 
 final crearUsuarioUseCaseProvider = Provider<CrearUsuarioUseCase>((ref) {
-  return CrearUsuarioUseCase(
-    ref.read(usuariosRepositoryProvider),
-    ref.read(passwordHasherProvider),
-  );
+  return CrearUsuarioUseCase(ref.read(usuariosRepositoryProvider));
 });
 
-final actualizarUsuarioUseCaseProvider =
-    Provider<ActualizarUsuarioUseCase>((ref) {
-  return ActualizarUsuarioUseCase(
-    ref.read(usuariosRepositoryProvider),
-    ref.read(passwordHasherProvider),
-  );
+final actualizarUsuarioUseCaseProvider = Provider<ActualizarUsuarioUseCase>((ref) {
+  return ActualizarUsuarioUseCase(ref.read(usuariosRepositoryProvider));
 });
 
-final darDeBajaUsuarioUseCaseProvider =
-    Provider<DarDeBajaUsuarioUseCase>((ref) {
+final darDeBajaUsuarioUseCaseProvider = Provider<DarDeBajaUsuarioUseCase>((ref) {
   return DarDeBajaUsuarioUseCase(ref.read(usuariosRepositoryProvider));
 });
 
@@ -73,14 +68,17 @@ final usuariosListProvider = FutureProvider.autoDispose
   return ref.read(listarUsuariosUseCaseProvider).call(query: query);
 });
 
-/// Sesión en memoria (REQ-062). `hayUsuarios` se lee sincrónicamente del DAO
-/// para habilitar el redirect inicial sin esperas (REQ-063).
+/// Valor inicial calculado en main (antes de runApp) para el redirect.
+final hayUsuariosInicialProvider = Provider<bool>((ref) => true);
+
 final sesionProvider = StateNotifierProvider<SesionNotifier, SesionState>((ref) {
   final repository = ref.read(usuariosRepositoryProvider);
   return SesionNotifier(
     iniciarSesion: ref.read(iniciarSesionUseCaseProvider),
     bootstrapAdmin: ref.read(bootstrapAdminUseCaseProvider),
-    hayUsuarios: repository.hayUsuarios,
+    authRepository: ref.read(authRepositoryProvider),
+    repository: repository,
+    hayUsuarios: ref.read(hayUsuariosInicialProvider),
   );
 });
 
@@ -92,9 +90,6 @@ final hayUsuariosProvider = Provider<bool>((ref) {
   return ref.watch(sesionProvider).hayUsuarios;
 });
 
-/// Permisos efectivos del usuario autenticado (REQ-091).
-///
-/// Sin sesión o con una cuenta inactiva, el conjunto es vacío.
 final permisosProvider = Provider<Set<Permiso>>((ref) {
   final usuario = ref.watch(usuarioActualProvider);
   if (usuario == null || !usuario.activo) return const <Permiso>{};

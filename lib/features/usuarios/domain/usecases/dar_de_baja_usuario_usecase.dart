@@ -1,4 +1,4 @@
-import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+﻿import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/exceptions/usuario_exceptions.dart';
 import 'package:veteproyecto/features/usuarios/domain/repositories/i_usuarios_repository.dart';
 
@@ -22,8 +22,7 @@ class DarDeBajaUsuarioUseCase {
     if (!usuario.activo) return;
 
     if (usuario.rol == RolUsuario.administrador) {
-      final adminsActivos =
-          await _repository.contarActivosPorRol(RolUsuario.administrador);
+      final adminsActivos = await _repository.contarActivosPorRol(RolUsuario.administrador);
       if (adminsActivos <= 1) {
         throw const UltimoAdministradorException();
       }

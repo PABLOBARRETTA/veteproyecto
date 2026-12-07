@@ -22,8 +22,7 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_p
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 
 class _FakeStorageMonitor extends StorageMonitor {
-  _FakeStorageMonitor()
-      : super(mascotasDao: Object(), consultasDao: Object());
+  _FakeStorageMonitor() : super(readCurrentSize: () async => 0);
 
   @override
   Future<StorageCheckResult> canAddFiles(List<AttachmentFile> newFiles) async =>

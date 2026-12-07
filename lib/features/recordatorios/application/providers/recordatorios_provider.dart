@@ -37,8 +37,8 @@ final configuracionProvider =
 /// streams ni scheduler (REQ-012).
 final alertasProvider = FutureProvider.autoDispose<List<Alerta>>((ref) async {
   final repository = ref.watch(recordatoriosRepositoryProvider);
-  final turnosDao = ref.watch(turnosDaoProvider);
-  final consultasDao = ref.watch(consultasDaoProvider);
+  final turnosRepository = ref.watch(turnosRepositoryProvider);
+  final consultasRepository = ref.watch(consultasRepositoryProvider);
   final mascotasRepository = ref.watch(mascotasRepositoryProvider);
   final propietariosRepository = ref.watch(propietariosRepositoryProvider);
 
@@ -53,14 +53,8 @@ final alertasProvider = FutureProvider.autoDispose<List<Alerta>>((ref) async {
       : ventanaSanitarias;
   final fin = now.add(ventana);
 
-  final turnos = turnosDao
-      .getByRangoFecha(now, fin)
-      .map((turno) => turno.toEntity())
-      .toList();
-  final consultas = consultasDao
-      .getAllActivas()
-      .map((consulta) => consulta.toEntity())
-      .toList();
+  final turnos = await turnosRepository.getTurnosByRangoFecha(now, fin);
+  final consultas = await consultasRepository.getAllActivas();
 
   final mascotas = {
     for (final mascota in await mascotasRepository.getAll())

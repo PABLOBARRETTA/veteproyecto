@@ -152,7 +152,7 @@ class HistoriaClinicaPdfService {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Historia Clínica — Generada el '
+            'Historia Clínica - Generada el '
             '${DateFormat('dd/MM/yyyy HH:mm').format(now())}',
             style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
           ),

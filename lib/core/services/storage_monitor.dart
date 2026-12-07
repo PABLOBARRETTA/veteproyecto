@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+
+typedef StorageSizeReader = Future<int> Function();
 
 enum StorageWarningLevel {
   none,    // < 35MB
@@ -29,45 +30,12 @@ class StorageMonitor {
   static const int maxTotalSize = 40 * 1024 * 1024; // 40MB
   static const int warningThreshold = 35 * 1024 * 1024; // 35MB
   
-  final dynamic _mascotasDao; // Will be MascotasDao in real implementation
-  final dynamic _consultasDao; // Will be ConsultasDao in real implementation
-  
-  StorageMonitor({
-    required dynamic mascotasDao,
-    required dynamic consultasDao,
-  })  : _mascotasDao = mascotasDao,
-        _consultasDao = consultasDao;
-  
-  /// Calculate current total storage from all base64 fields
-  Future<int> calculateCurrentStorageSize() async {
-    int total = 0;
-    
-    // Sum Mascotas.foto fields
-    try {
-      final mascotas = await _mascotasDao.getAllActivas();
-      for (final mascota in mascotas) {
-        if (mascota.foto != null && mascota.foto!.isNotEmpty) {
-          total += (mascota.foto!.length as int);
-        }
-      }
-    } catch (e) {
-      debugPrint('Warning: Could not calculate mascota storage: $e');
-    }
-    
-    // Sum Consultas.adjuntos fields
-    try {
-      final consultas = await _consultasDao.getAllActivas();
-      for (final consulta in consultas) {
-        for (final adjunto in consulta.adjuntos) {
-          total += (adjunto.length as int);
-        }
-      }
-    } catch (e) {
-      debugPrint('Warning: Could not calculate consulta storage: $e');
-    }
-    
-    return total;
-  }
+  final StorageSizeReader _readCurrentSize;
+
+  StorageMonitor({required StorageSizeReader readCurrentSize})
+      : _readCurrentSize = readCurrentSize;
+
+  Future<int> calculateCurrentStorageSize() => _readCurrentSize();
   
   /// Check if new files can be added without exceeding limit
   Future<StorageCheckResult> canAddFiles(List<AttachmentFile> newFiles) async {

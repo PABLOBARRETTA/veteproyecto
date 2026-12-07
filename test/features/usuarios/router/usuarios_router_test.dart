@@ -10,6 +10,7 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_p
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
+import 'package:veteproyecto/features/reportes/presentation/pages/reportes_page.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
@@ -17,6 +18,7 @@ import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_lista_espera_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/presentation/pages/login_page.dart';
@@ -63,6 +65,8 @@ class _FakeListaEsperaRepository implements IListaEsperaRepository {
   @override
   Future<void> create(ListaEsperaEntry e) async {}
   @override
+  Future<void> update(ListaEsperaEntry e) async {}
+  @override
   Future<void> marcarPromovida(String id) async {}
   @override
   Future<void> cancelar(String id) async {}
@@ -100,11 +104,29 @@ void main() {
       expect(permisoDeRuta('/propietarios/nuevo'), Permiso.clientesCrear);
       expect(permisoDeRuta('/propietarios/1/editar'), Permiso.clientesEditar);
       expect(permisoDeRuta('/agenda'), Permiso.turnosVer);
+      expect(
+          permisoDeRuta('/agenda/veterinarios'), Permiso.veterinariosVer);
+      expect(permisoDeRuta('/agenda/veterinarios/nuevo'),
+          Permiso.veterinariosCrear);
+      expect(permisoDeRuta('/agenda/veterinarios/1/editar'),
+          Permiso.veterinariosEditar);
       expect(permisoDeRuta('/recordatorios'), Permiso.recordatoriosVer);
       expect(permisoDeRuta('/recordatorios/configuracion'),
           Permiso.recordatoriosConfigurar);
+      expect(permisoDeRuta('/reportes'), Permiso.reportesVer);
       expect(
           permisoDeRuta('/consultas/nueva'), Permiso.historiaClinicaCrear);
+      expect(permisoDeRuta('/inventario'), Permiso.inventarioVer);
+      expect(permisoDeRuta('/inventario/nuevo'), Permiso.inventarioCrear);
+      expect(
+        permisoDeRuta('/inventario/1/editar'),
+        Permiso.inventarioEditar,
+      );
+      expect(
+        permisoDeRuta('/inventario/1/baja'),
+        Permiso.inventarioDarDeBaja,
+      );
+      expect(permisoDeRuta('/ventas/nueva'), Permiso.ventasCrear);
       expect(permisoDeRuta('/usuarios'), Permiso.usuariosVer);
       expect(permisoDeRuta('/login'), isNull);
       expect(permisoDeRuta('/bootstrap'), isNull);
@@ -176,6 +198,19 @@ void main() {
         ),
         '/sin-permisos',
       );
+      expect(
+        resolverRedireccion(
+            location: '/reportes', hayUsuarios: true, usuario: recep),
+        '/sin-permisos',
+      );
+      expect(
+        resolverRedireccion(
+          location: '/inventario/nuevo',
+          hayUsuarios: true,
+          usuario: recep,
+        ),
+        '/sin-permisos',
+      );
     });
 
     test('rol con permiso → null', () {
@@ -187,6 +222,34 @@ void main() {
       expect(
         resolverRedireccion(
             location: '/mascotas/1/editar', hayUsuarios: true, usuario: vet),
+        isNull,
+      );
+      expect(
+        resolverRedireccion(
+            location: '/propietarios/abc/editar',
+            hayUsuarios: true,
+            usuario: vet),
+        isNull,
+      );
+      expect(
+        resolverRedireccion(
+            location: '/reportes', hayUsuarios: true, usuario: vet),
+        isNull,
+      );
+      expect(
+        resolverRedireccion(
+          location: '/inventario',
+          hayUsuarios: true,
+          usuario: vet,
+        ),
+        isNull,
+      );
+      expect(
+        resolverRedireccion(
+          location: '/ventas/nueva',
+          hayUsuarios: true,
+          usuario: vet,
+        ),
         isNull,
       );
     });
@@ -245,6 +308,93 @@ void main() {
       );
     });
 
+    testWidgets('admin ve destino Reportes en nav', (tester) async {
+      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesAdmin()),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Reportes')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('veterinario ve destino Reportes en nav', (tester) async {
+      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesVeterinario()),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Reportes')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('recepcionista no ve destino Reportes en nav', (tester) async {
+      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesRecepcionista()),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Reportes')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('admin navega a Reportes desde bottom nav', (tester) async {
+      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesAdmin()),
+      );
+      addTearDown(container.dispose);
+      final router = container.read(appRouterProvider);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.text('Reportes')));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/reportes');
+      expect(find.byType(ReportesPage), findsOneWidget);
+    });
+
+    testWidgets('recepcionista recibe sin-permisos en /reportes',
+        (tester) async {
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesRecepcionista()),
+      );
+      addTearDown(container.dispose);
+      final router = container.read(appRouterProvider);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      router.go('/reportes');
+      await tester.pumpAndSettle();
+      expect(find.byType(SinPermisosPage), findsOneWidget);
+    });
+
     testWidgets('admin ve destino Usuarios en nav', (tester) async {
       tester.view.physicalSize = const Size(1100, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -262,5 +412,118 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('cambio de rol del usuario logueado re-evalúa la navegación '
+        '(REQ-095)', (tester) async {
+      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final admin = buildUsuario(rol: RolUsuario.administrador);
+      final repository = FakeUsuariosRepository(usuarios: [admin]);
+      final notifier = buildSesionNotifier(
+        iniciarSesion: FakeIniciarSesionUseCase(usuario: admin),
+        repository: repository,
+        hayUsuarios: true,
+      );
+      await notifier.login(email: admin.email, password: testPassword);
+
+      final container = ProviderContainer(
+        overrides: _shellOverrides([
+          sesionProvider.overrideWith((ref) => notifier),
+        ]),
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Usuarios')),
+        findsOneWidget,
+      );
+
+      await repository.actualizar(
+        id: admin.id,
+        nombre: admin.nombre,
+        email: admin.email,
+        rol: RolUsuario.veterinario,
+        activo: admin.activo,
+      );
+      await notifier.revalidarSesion();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Usuarios')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('baja del usuario logueado redirige a /login (REQ-095)',
+        (tester) async {
+      final admin = buildUsuario();
+      final repository = FakeUsuariosRepository(usuarios: [admin]);
+      final notifier = buildSesionNotifier(
+        iniciarSesion: FakeIniciarSesionUseCase(usuario: admin),
+        repository: repository,
+        hayUsuarios: true,
+      );
+      await notifier.login(email: admin.email, password: testPassword);
+
+      final container = ProviderContainer(
+        overrides: _shellOverrides([
+          sesionProvider.overrideWith((ref) => notifier),
+        ]),
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsNothing);
+
+      await repository.darDeBaja(admin.id);
+      await notifier.revalidarSesion();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+    });
+
+    testWidgets('Cerrar sesión desde HomeShell vuelve a /login y bloquea '
+        'rutas privadas (REQ-062)', (tester) async {
+      final admin = buildUsuario();
+      final repository = FakeUsuariosRepository(usuarios: [admin]);
+      final notifier = buildSesionNotifier(
+        iniciarSesion: FakeIniciarSesionUseCase(usuario: admin),
+        repository: repository,
+        hayUsuarios: true,
+      );
+      await notifier.login(email: admin.email, password: testPassword);
+
+      final container = ProviderContainer(
+        overrides: _shellOverrides([
+          sesionProvider.overrideWith((ref) => notifier),
+        ]),
+      );
+      addTearDown(container.dispose);
+      final router = container.read(appRouterProvider);
+
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsNothing);
+
+      await tester.tap(find.byTooltip('Cerrar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.usuario, isNull);
+      expect(find.byType(LoginPage), findsOneWidget);
+
+      router.go('/usuarios');
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/login');
+      expect(find.byType(LoginPage), findsOneWidget);
+    });
   });
 }
+

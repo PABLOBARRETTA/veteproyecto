@@ -1,9 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/domain/exceptions/turno_exceptions.dart';
-import 'package:veteproyecto/features/turnos/domain/repositories/i_lista_espera_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/cancel_turno_usecase.dart';
 
@@ -43,44 +41,13 @@ class _FakeTurnosRepository implements ITurnosRepository {
   }
 }
 
-/// Fake en memoria de [IListaEsperaRepository]: devuelve los candidatos
-/// sembrados y registra con qué `veterinarioId` se consultó (REQ-006).
-class _FakeListaEsperaRepository implements IListaEsperaRepository {
-  final List<ListaEsperaEntry> candidatos;
-  String? ultimoVeterinarioIdConsultado;
-
-  _FakeListaEsperaRepository([this.candidatos = const []]);
-
-  @override
-  Future<List<ListaEsperaEntry>> getCandidatos({String? veterinarioId}) async {
-    ultimoVeterinarioIdConsultado = veterinarioId;
-    return candidatos.where((c) {
-      if (veterinarioId == null) return true;
-      return c.veterinarioId == veterinarioId || c.veterinarioId == null;
-    }).toList();
-  }
-
-  @override
-  Future<ListaEsperaEntry?> getById(String id) async =>
-      candidatos.where((c) => c.id == id).firstOrNull;
-
-  @override
-  Future<void> create(ListaEsperaEntry entry) async {}
-  @override
-  Future<void> marcarPromovida(String id) async {}
-  @override
-  Future<void> cancelar(String id) async {}
-}
-
 void main() {
   late _FakeTurnosRepository turnosRepository;
-  late _FakeListaEsperaRepository listaEsperaRepository;
   late CancelTurnoUseCase useCase;
 
   setUp(() {
     turnosRepository = _FakeTurnosRepository();
-    listaEsperaRepository = _FakeListaEsperaRepository();
-    useCase = CancelTurnoUseCase(turnosRepository, listaEsperaRepository);
+    useCase = CancelTurnoUseCase(turnosRepository);
   });
 
   final dia = DateTime(2026, 5, 1);
@@ -112,8 +79,7 @@ void main() {
         hasta: const Duration(hours: 11),
       );
 
-      final resultado = await useCase.call(t1.id);
-      final cancelado = resultado.turnoCancelado;
+      final cancelado = await useCase.call(t1.id);
 
       expect(cancelado.estado, TurnoEstado.cancelado);
       final persisted = await turnosRepository.getById(t1.id);
@@ -127,8 +93,7 @@ void main() {
         hasta: const Duration(hours: 11),
       );
 
-      final resultado = await useCase.call(t1.id);
-      final cancelado = resultado.turnoCancelado;
+      final cancelado = await useCase.call(t1.id);
 
       expect(cancelado.veterinarioId, 'V1');
       expect(cancelado.fechaHoraInicio, dia.add(const Duration(hours: 10)));
@@ -145,8 +110,7 @@ void main() {
         estado: TurnoEstado.confirmado,
       );
 
-      final resultado = await useCase.call(t1.id);
-      final cancelado = resultado.turnoCancelado;
+      final cancelado = await useCase.call(t1.id);
 
       expect(cancelado.estado, TurnoEstado.cancelado);
       final persisted = await turnosRepository.getById(t1.id);
@@ -213,69 +177,6 @@ void main() {
 
       final persisted = await turnosRepository.getById(t1.id);
       expect(persisted!.estado, TurnoEstado.ausente);
-    });
-  });
-
-  group('CancelTurnoUseCase — REQ-006 propuesta de promoción (Esc.6.1/6.2)', () {
-    test('consulta candidatos del veterinario liberado y arma la propuesta', () async {
-      final t1 = await crearTurno(
-        veterinarioId: 'V1',
-        desde: const Duration(hours: 10),
-        hasta: const Duration(hours: 11),
-      );
-      final candidato = ListaEsperaEntry.create(
-        mascotaId: 'm2',
-        veterinarioId: 'V1',
-        motivo: 'Vacuna anual',
-      );
-      listaEsperaRepository = _FakeListaEsperaRepository([candidato]);
-      useCase = CancelTurnoUseCase(turnosRepository, listaEsperaRepository);
-
-      final resultado = await useCase.call(t1.id);
-
-      expect(listaEsperaRepository.ultimoVeterinarioIdConsultado, 'V1');
-      expect(resultado.promocionPropuesta, isNotNull);
-      expect(resultado.promocionPropuesta!.turnoLiberado.id, t1.id);
-      expect(resultado.promocionPropuesta!.turnoLiberado.estado, TurnoEstado.cancelado);
-      expect(resultado.promocionPropuesta!.candidatos, [candidato]);
-    });
-
-    test('sin candidatos disponibles no genera propuesta', () async {
-      final t1 = await crearTurno(
-        veterinarioId: 'V1',
-        desde: const Duration(hours: 10),
-        hasta: const Duration(hours: 11),
-      );
-
-      final resultado = await useCase.call(t1.id);
-
-      expect(resultado.promocionPropuesta, isNull);
-    });
-
-    test('solo propone candidatos del mismo veterinario o sin preferencia', () async {
-      final t1 = await crearTurno(
-        veterinarioId: 'V1',
-        desde: const Duration(hours: 10),
-        hasta: const Duration(hours: 11),
-      );
-      final deOtroVeterinario = ListaEsperaEntry.create(
-        mascotaId: 'm2',
-        veterinarioId: 'V2',
-        motivo: 'Vacuna de otro veterinario',
-      );
-      final sinPreferencia = ListaEsperaEntry.create(
-        mascotaId: 'm3',
-        motivo: 'Control sin preferencia',
-      );
-      listaEsperaRepository = _FakeListaEsperaRepository(
-        [deOtroVeterinario, sinPreferencia],
-      );
-      useCase = CancelTurnoUseCase(turnosRepository, listaEsperaRepository);
-
-      final resultado = await useCase.call(t1.id);
-
-      expect(resultado.promocionPropuesta, isNotNull);
-      expect(resultado.promocionPropuesta!.candidatos, [sinPreferencia]);
     });
   });
 }

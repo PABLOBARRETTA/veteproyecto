@@ -6,11 +6,13 @@ import 'package:veteproyecto/features/turnos/application/providers/turnos_provid
 class VeterinarioDropdown extends ConsumerWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
+  final bool permitirSinPreferencia;
 
   const VeterinarioDropdown({
     super.key,
     required this.value,
     required this.onChanged,
+    this.permitirSinPreferencia = false,
   });
 
   @override
@@ -25,16 +27,23 @@ class VeterinarioDropdown extends ConsumerWidget {
         'Error al cargar veterinarios: $error',
         style: const TextStyle(color: Colors.red),
       ),
-      data: (veterinarios) => DropdownButtonFormField<String>(
+      data: (veterinarios) => DropdownButtonFormField<String?>(
         key: const Key('veterinario_dropdown'),
         initialValue: value,
         decoration: const InputDecoration(
           labelText: 'Veterinario',
           border: OutlineInputBorder(),
         ),
-        items: veterinarios
-            .map((v) => DropdownMenuItem(value: v.id, child: Text(v.nombre)))
-            .toList(),
+        items: [
+          if (permitirSinPreferencia)
+            const DropdownMenuItem<String?>(
+              value: null,
+              child: Text('Sin preferencia'),
+            ),
+          ...veterinarios.map(
+            (v) => DropdownMenuItem<String?>(value: v.id, child: Text(v.nombre)),
+          ),
+        ],
         onChanged: onChanged,
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veteproyecto/core/errors/error_formatter.dart' as app_errors;
 import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
@@ -10,6 +11,7 @@ import 'package:veteproyecto/features/turnos/application/providers/turnos_provid
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
+import 'package:veteproyecto/features/turnos/domain/exceptions/turno_exceptions.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
 import 'package:veteproyecto/features/turnos/domain/usecases/create_turno_usecase.dart';
@@ -386,7 +388,14 @@ void main() {
       await _tapGuardar(tester);
 
       expect(find.byKey(const Key('turno_form_error')), findsOneWidget);
-      expect(find.textContaining('TurnoOverlapException'), findsOneWidget);
+      final mensajeEsperado = app_errors.ErrorFormatter.toUserMessage(
+        TurnoOverlapException(
+          'El turno propuesto solapa con un turno activo del veterinario "v1"',
+        ),
+      );
+      expect(find.text(mensajeEsperado), findsOneWidget);
+      expect(find.textContaining('TurnoOverlapException'), findsNothing,
+          reason: 'no debe mostrarse el nombre técnico de la excepción');
       expect(find.byType(TurnoFormPage), findsOneWidget);
       expect(turnosRepo.store, hasLength(1),
           reason: 'no debe persistirse el turno rechazado');
@@ -413,8 +422,12 @@ void main() {
 
       await _tapGuardar(tester);
 
-      expect(
-          find.textContaining('VeterinarioNotFoundException'), findsOneWidget);
+      final mensajeEsperado = app_errors.ErrorFormatter.toUserMessage(
+        VeterinarioNotFoundException('v1'),
+      );
+      expect(find.text(mensajeEsperado), findsOneWidget);
+      expect(find.textContaining('VeterinarioNotFoundException'), findsNothing,
+          reason: 'no debe mostrarse el nombre técnico de la excepción');
       expect(turnosRepo.store, isEmpty);
     });
   });
@@ -439,7 +452,7 @@ void main() {
     });
 
     testWidgets(
-        'veterinario/mascota/motivo se muestran pero no son editables (IgnorePointer)',
+        'veterinario/mascota/motivo son editables en modo edición',
         (tester) async {
       await tester.pumpWidget(_buildHarness(
         turnosRepository: turnosRepo,
@@ -454,21 +467,26 @@ void main() {
       expect(find.text('Firulais'), findsOneWidget);
       expect(find.text('Control anual'), findsOneWidget);
 
-      // Tocar el dropdown de veterinario no debe abrir el menú (IgnorePointer).
-      await tester.tap(
-        find.byKey(const Key('veterinario_dropdown')),
-        warnIfMissed: false,
-      );
+      // El dropdown de veterinario ahora abre el menú (sin IgnorePointer).
+      await tester.tap(find.byKey(const Key('veterinario_dropdown')));
       await tester.pumpAndSettle();
-      expect(find.text('Dr. Luis'), findsNothing);
+      expect(find.text('Dr. Luis'), findsOneWidget);
+      await tester.tap(find.text('Dr. Luis').last);
+      await tester.pumpAndSettle();
 
-      // Tocar el tile de mascota no debe abrir el selector (IgnorePointer).
-      await tester.tap(
-        find.byKey(const Key('mascota_selector_tile')),
-        warnIfMissed: false,
-      );
+      // El tile de mascota abre el selector con buscador.
+      await tester.tap(find.byKey(const Key('mascota_selector_tile')));
       await tester.pumpAndSettle();
-      expect(find.byType(ListView), findsNothing);
+      expect(find.byKey(const Key('mascota_search_input')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mascota_option_m1')));
+      await tester.pumpAndSettle();
+
+      // El motivo es editable.
+      final motivoField = find.byKey(const Key('motivo_consulta_input'));
+      await tester.ensureVisible(motivoField);
+      await tester.tap(motivoField);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
     });
 
     testWidgets(

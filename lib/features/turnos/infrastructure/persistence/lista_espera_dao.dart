@@ -24,6 +24,15 @@ class ListaEsperaDao {
     return _box.get(id);
   }
 
+  /// Actualiza una entrada existente. Lanza
+  /// `ListaEsperaEntryNotFoundException` si el id no existe.
+  Future<void> update(ListaEsperaEntryCollection entry) async {
+    if (!_box.containsKey(entry.id)) {
+      throw ListaEsperaEntryNotFoundException(entry.id);
+    }
+    await _box.put(entry.id, entry);
+  }
+
   /// Candidatos en estado `esperando`, orden FIFO por `fechaSolicitud` ASC
   /// (04-design.md §7.3). Si [veterinarioId] se pasa, incluye las entries
   /// con ese veterinarioId o `veterinarioId == null` (sin preferencia); si

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:veteproyecto/core/ui/permisos_ui.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
@@ -191,17 +192,33 @@ class MascotaDetailPage extends ConsumerWidget {
               if (menuItems.isNotEmpty)
                 PopupMenuButton<String>(
                   onSelected: (value) async {
+                    Permiso? permiso;
                     if (value == 'editar') {
-                      context.push('/mascotas/${mascota.id}/editar');
+                      permiso = Permiso.mascotasEditar;
                     } else if (value == 'dar_baja') {
-                      final confirmed =
-                          await _showConfirmDialog(context, mascota);
-                      if (confirmed == true && context.mounted) {
-                        await _darDeBaja(ref, context, mascota);
-                      }
+                      permiso = Permiso.mascotasDarDeBaja;
                     } else if (value == 'reactivar') {
-                      await _reactivar(ref, context, mascota);
+                      permiso = Permiso.mascotasReactivar;
                     }
+                    if (permiso == null) return;
+
+                    await ejecutarConPermiso(
+                      context: context,
+                      puede: ref.read(puedeProvider(permiso)),
+                      accion: () async {
+                        if (value == 'editar') {
+                          context.push('/mascotas/${mascota.id}/editar');
+                        } else if (value == 'dar_baja') {
+                          final confirmed =
+                              await _showConfirmDialog(context, mascota);
+                          if (confirmed == true && context.mounted) {
+                            await _darDeBaja(ref, context, mascota);
+                          }
+                        } else if (value == 'reactivar') {
+                          await _reactivar(ref, context, mascota);
+                        }
+                      },
+                    );
                   },
                   itemBuilder: (context) => menuItems,
                 ),

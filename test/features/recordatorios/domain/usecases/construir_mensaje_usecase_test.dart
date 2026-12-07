@@ -56,5 +56,23 @@ void main() {
       expect(mensaje, contains('desparasitación'));
       expect(mensaje, contains(DateFormatters.formatDate(fecha)));
     });
+
+    test('grupal consolida varias alertas en un único mensaje', () {
+      final mensaje = useCase.grupal([
+        _alerta(
+          tipo: TipoAlerta.turno,
+          fechaEvento: DateTime(2026, 6, 1, 10, 30),
+        ),
+        _alerta(
+          tipo: TipoAlerta.vacunacion,
+          fechaEvento: DateTime(2026, 6, 1),
+        ),
+      ]);
+
+      expect(mensaje, contains('te recordamos'));
+      expect(mensaje, contains('Turno de Luna'));
+      expect(mensaje, contains('Vacunación de Luna'));
+      expect(RegExp('Hola').allMatches(mensaje), hasLength(1));
+    });
   });
 }

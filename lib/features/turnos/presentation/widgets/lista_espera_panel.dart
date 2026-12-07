@@ -12,16 +12,17 @@ String _formatHora(DateTime d) =>
 String _formatFecha(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
-/// Panel de lista de espera con promoción manual de un clic (T4.4.1/T4.4.2,
-/// 04-design.md ADR-2, REQ-006/REQ-007).
+/// Panel de lista de espera con promoción manual de un clic (ADR-2,
+/// REQ-006/REQ-007).
 ///
-/// Muestra la [PromocionPropuesta] activa de [promocionPropuestaProvider]
-/// (candidatos en orden FIFO) tras la cancelación de un turno. La promoción
-/// SOLO ocurre cuando el operador toca "Promover" y confirma el diálogo:
-/// una única invocación de `PromoteListaEsperaEntryUseCase` por confirmación,
-/// nunca un listener/efecto automático. La propuesta se limpia tras el éxito
-/// o al descartarla manualmente; ante `TurnoOverlapException` (Esc.7.2) se
-/// muestra el error y la candidata permanece sin consumirse.
+/// Muestra TODAS las [PromocionPropuesta] disponibles ahora mismo
+/// (`promocionesDisponiblesProvider`, recalculado por sondeo periódico),
+/// visibles en cualquier dispositivo que tenga la Agenda abierta — no solo
+/// en el que canceló el turno. Puede haber más de una tarjeta simultánea
+/// (una por veterinario con hueco liberado y candidatos esperando). La
+/// promoción SOLO ocurre cuando el operador toca "Promover" y confirma el
+/// diálogo: una única invocación de `PromoteListaEsperaEntryUseCase` por
+/// confirmación, nunca un efecto automático.
 class ListaEsperaPanel extends ConsumerStatefulWidget {
   const ListaEsperaPanel({super.key});
 
@@ -30,14 +31,58 @@ class ListaEsperaPanel extends ConsumerStatefulWidget {
 }
 
 class _ListaEsperaPanelState extends ConsumerState<ListaEsperaPanel> {
+  // Oculta tarjetas en esta sesión/dispositivo: al descartar manualmente, o
+  // apenas se confirma una promoción exitosa (feedback inmediato sin esperar
+  // el próximo sondeo). El origen de verdad sigue siendo
+  // `promocionesDisponiblesProvider`; esto es solo una capa de UI.
+  final Set<String> _ocultos = {};
+
+  void _ocultar(String turnoId) {
+    setState(() => _ocultos.add(turnoId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final propuestas = (ref.watch(promocionesDisponiblesProvider).valueOrNull ??
+            const <PromocionPropuesta>[])
+        .where((p) => !_ocultos.contains(p.turnoLiberado.id))
+        .toList();
+
+    if (propuestas.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      key: const Key('lista_espera_panel'),
+      children: propuestas
+          .map((propuesta) => _PromocionCard(
+                key: Key('promocion_card_${propuesta.turnoLiberado.id}'),
+                propuesta: propuesta,
+                onOcultar: () => _ocultar(propuesta.turnoLiberado.id),
+              ))
+          .toList(),
+    );
+  }
+}
+
+class _PromocionCard extends ConsumerStatefulWidget {
+  final PromocionPropuesta propuesta;
+  final VoidCallback onOcultar;
+
+  const _PromocionCard({
+    super.key,
+    required this.propuesta,
+    required this.onOcultar,
+  });
+
+  @override
+  ConsumerState<_PromocionCard> createState() => _PromocionCardState();
+}
+
+class _PromocionCardState extends ConsumerState<_PromocionCard> {
   String? _error;
   bool _promoviendo = false;
 
-  Future<bool> _confirmarEnDialogo(
-    PromocionPropuesta propuesta,
-    ListaEsperaEntry candidato,
-  ) async {
-    final turno = propuesta.turnoLiberado;
+  Future<bool> _confirmarEnDialogo(ListaEsperaEntry candidato) async {
+    final turno = widget.propuesta.turnoLiberado;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -66,19 +111,16 @@ class _ListaEsperaPanelState extends ConsumerState<ListaEsperaPanel> {
     return confirmado == true;
   }
 
-  Future<void> _promover(
-    PromocionPropuesta propuesta,
-    ListaEsperaEntry candidato,
-  ) async {
+  Future<void> _promover(ListaEsperaEntry candidato) async {
     // Aprobación explícita del operador antes de invocar nada (ADR-2).
-    if (!await _confirmarEnDialogo(propuesta, candidato)) return;
+    if (!await _confirmarEnDialogo(candidato)) return;
     if (!mounted || _promoviendo) return;
 
     setState(() {
       _promoviendo = true;
       _error = null;
     });
-    final turno = propuesta.turnoLiberado;
+    final turno = widget.propuesta.turnoLiberado;
     try {
       // Única invocación por confirmación (REQ-007).
       await ref.read(promoteListaEsperaEntryUseCaseProvider).call(
@@ -87,8 +129,10 @@ class _ListaEsperaPanelState extends ConsumerState<ListaEsperaPanel> {
             fechaHoraInicio: turno.fechaHoraInicio,
             fechaHoraFin: turno.fechaHoraFin,
           );
-      // Éxito: limpia la propuesta y refresca la agenda reactivamente.
-      ref.read(promocionPropuestaProvider.notifier).state = null;
+      // Éxito: ocultamos esta tarjeta ya mismo (no hace falta esperar el
+      // próximo sondeo) y refrescamos la agenda.
+      widget.onOcultar();
+      ref.invalidate(promocionesDisponiblesProvider);
       ref.invalidate(turnosByRangoFechaProvider);
     } on TurnoOverlapException catch (e) {
       // Esc.7.2: el hueco ya no está libre — la candidata no se consume.
@@ -100,19 +144,11 @@ class _ListaEsperaPanelState extends ConsumerState<ListaEsperaPanel> {
     }
   }
 
-  void _descartar() {
-    ref.read(promocionPropuestaProvider.notifier).state = null;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final propuesta = ref.watch(promocionPropuestaProvider);
-    if (propuesta == null) return const SizedBox.shrink();
-
-    final turno = propuesta.turnoLiberado;
+    final turno = widget.propuesta.turnoLiberado;
     final theme = Theme.of(context);
     return Card(
-      key: const Key('lista_espera_panel'),
       margin: const EdgeInsets.all(VeteSpacing.md),
       child: Padding(
         padding: const EdgeInsets.all(VeteSpacing.md),
@@ -129,10 +165,10 @@ class _ListaEsperaPanelState extends ConsumerState<ListaEsperaPanel> {
                   ),
                 ),
                 IconButton(
-                  key: const Key('btn_descartar_propuesta'),
+                  key: Key('btn_descartar_propuesta_${turno.id}'),
                   tooltip: 'Descartar propuesta',
                   icon: const Icon(Icons.close),
-                  onPressed: _descartar,
+                  onPressed: widget.onOcultar,
                 ),
               ],
             ),
@@ -146,16 +182,16 @@ class _ListaEsperaPanelState extends ConsumerState<ListaEsperaPanel> {
                 padding: const EdgeInsets.only(top: VeteSpacing.sm),
                 child: Text(
                   _error!,
-                  key: const Key('lista_espera_error'),
+                  key: Key('lista_espera_error_${turno.id}'),
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
             const SizedBox(height: VeteSpacing.sm),
-            ...propuesta.candidatos.map(
+            ...widget.propuesta.candidatos.map(
               (candidato) => ListaEsperaTile(
                 candidato: candidato,
                 onPromover:
-                    _promoviendo ? null : () => _promover(propuesta, candidato),
+                    _promoviendo ? null : () => _promover(candidato),
               ),
             ),
           ],

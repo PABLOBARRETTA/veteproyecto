@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
@@ -8,6 +9,7 @@ import 'package:veteproyecto/features/recordatorios/application/providers/record
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/date_picker_field.dart';
+import 'package:veteproyecto/features/turnos/presentation/widgets/mascota_selector_sheet.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/mascota_selector_tile.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/motivo_consulta_input.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/time_slot_picker.dart';
@@ -15,12 +17,9 @@ import 'package:veteproyecto/features/turnos/presentation/widgets/veterinario_dr
 
 /// Página de alta/edición de turnos (04-design.md §9, REQ-001/REQ-002).
 ///
-/// Restricción real de dominio (ver 06-apply-progress.md §25):
-/// [RescheduleTurnoUseCase] solo admite cambiar `fechaHoraInicio`/`fechaHoraFin`
-/// de un turno existente — no hay caso de uso para cambiar veterinario,
-/// mascota o motivo de un turno ya creado. Por eso, en modo edición esos tres
-/// campos se muestran en solo lectura (envueltos en [IgnorePointer]) y solo
-/// fecha/hora quedan editables.
+/// En modo edición se permite cambiar fecha/hora junto con mascota,
+/// veterinario y motivo; los cambios se persisten vía
+/// [RescheduleTurnoUseCase]. Las observaciones quedan en solo lectura.
 class TurnoFormPage extends ConsumerStatefulWidget {
   final Turno? existingTurno;
 
@@ -70,16 +69,8 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
     if (!mounted) return;
     final seleccionada = await showModalBottomSheet<Mascota>(
       context: context,
-      builder: (ctx) => ListView(
-        shrinkWrap: true,
-        children: mascotas
-            .map((m) => ListTile(
-                  key: Key('mascota_option_${m.id}'),
-                  title: Text(m.nombre),
-                  onTap: () => Navigator.of(ctx).pop(m),
-                ))
-            .toList(),
-      ),
+      isScrollControlled: true,
+      builder: (ctx) => MascotaSelectorSheet(mascotas: mascotas),
     );
     if (seleccionada != null) setState(() => _mascota = seleccionada);
   }
@@ -116,6 +107,9 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
               turnoId: widget.existingTurno!.id,
               nuevaFechaHoraInicio: inicio,
               nuevaFechaHoraFin: fin,
+              mascotaId: _mascota?.id,
+              veterinarioId: _veterinarioId,
+              motivo: _motivoController.text.trim(),
             );
       } else {
         resultado = await ref.read(createTurnoUseCaseProvider).call(
@@ -132,7 +126,7 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = ErrorFormatter.toUserMessage(e);
           _isSubmitting = false;
         });
       }
@@ -141,11 +135,12 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    // En modo edición la mascota se resuelve async (solo tenemos el id en
-    // existingTurno); en modo creación es el estado local seleccionado en el modal.
-    final mascotaMostrada = _isEditMode
-        ? ref.watch(mascotaByIdProvider(widget.existingTurno!.mascotaId)).value
-        : _mascota;
+    // En modo edición la mascota se resuelve async si todavía no se eligió
+    // una nueva; en modo creación es el estado local seleccionado en el modal.
+    final mascotaMostrada = _mascota ??
+        (_isEditMode
+            ? ref.watch(mascotaByIdProvider(widget.existingTurno!.mascotaId)).value
+            : null);
 
     return Scaffold(
       appBar: VeteAppBar(title: _isEditMode ? 'Editar Turno' : 'Nuevo Turno'),
@@ -168,26 +163,17 @@ class _TurnoFormPageState extends ConsumerState<TurnoFormPage> {
                 onHoraFinChanged: (h) => setState(() => _horaFin = h),
               ),
               const SizedBox(height: VeteSpacing.lg),
-              IgnorePointer(
-                ignoring: _isEditMode,
-                child: VeterinarioDropdown(
-                  value: _veterinarioId,
-                  onChanged: (v) => setState(() => _veterinarioId = v),
-                ),
+              VeterinarioDropdown(
+                value: _veterinarioId,
+                onChanged: (v) => setState(() => _veterinarioId = v),
               ),
               const SizedBox(height: VeteSpacing.lg),
-              IgnorePointer(
-                ignoring: _isEditMode,
-                child: MascotaSelectorTile(
-                  mascota: mascotaMostrada,
-                  onTap: _abrirSelectorMascota,
-                ),
+              MascotaSelectorTile(
+                mascota: mascotaMostrada,
+                onTap: _abrirSelectorMascota,
               ),
               const SizedBox(height: VeteSpacing.lg),
-              IgnorePointer(
-                ignoring: _isEditMode,
-                child: MotivoConsultaInput(controller: _motivoController),
-              ),
+              MotivoConsultaInput(controller: _motivoController),
               const SizedBox(height: VeteSpacing.lg),
               IgnorePointer(
                 ignoring: _isEditMode,

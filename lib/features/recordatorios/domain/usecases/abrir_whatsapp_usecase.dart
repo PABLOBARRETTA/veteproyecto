@@ -30,4 +30,18 @@ class AbrirWhatsAppUseCase {
     if (uri == null) return false;
     return _launcher(uri);
   }
+
+  Uri? construirUriGrupal(List<Alerta> alertas) {
+    if (alertas.isEmpty) return null;
+    final telefono = _normalizarTelefono(alertas.first.telefonoRaw);
+    if (telefono == null) return null;
+    final mensaje = _construirMensaje.grupal(alertas);
+    return Uri.https('wa.me', '/$telefono', {'text': mensaje});
+  }
+
+  Future<bool> callGrupo(List<Alerta> alertas) async {
+    final uri = construirUriGrupal(alertas);
+    if (uri == null) return false;
+    return _launcher(uri);
+  }
 }

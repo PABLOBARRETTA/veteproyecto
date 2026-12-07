@@ -11,13 +11,10 @@ import 'package:veteproyecto/features/consultas/domain/models/attachment_file.da
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
 
-/// Valid 1x1 PNG so Image.memory decodes without throwing in tests.
-const _validImageBase64 =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const _validPdfUrl = 'https://example.com/adjunto.pdf';
 
 class _FakeStorageMonitor extends StorageMonitor {
-  _FakeStorageMonitor()
-      : super(mascotasDao: Object(), consultasDao: Object());
+  _FakeStorageMonitor() : super(readCurrentSize: () async => 0);
 
   @override
   Future<StorageCheckResult> canAddFiles(List<AttachmentFile> newFiles) async =>
@@ -141,10 +138,10 @@ void main() {
       expect(find.byType(ConsultaFormPage), findsOneWidget);
     });
 
-    testWidgets('should show corrupt_file_indicator for malformed base64 adjunto',
+    testWidgets('should show corrupt_file_indicator for malformed adjunto URL',
         (tester) async {
       final consulta = _makeConsulta(
-        adjuntos: const ['not-a-valid-base64!!!', _validImageBase64],
+        adjuntos: const ['', _validPdfUrl],
       );
 
       await tester.pumpWidget(_buildPage(consulta));

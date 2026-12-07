@@ -92,7 +92,6 @@ void main() {
       final container = ProviderContainer(overrides: [
         ...sesionOverridesAdmin(),
         usuariosRepositoryProvider.overrideWithValue(repo),
-        passwordHasherProvider.overrideWithValue(testHasher),
       ]);
       addTearDown(container.dispose);
 
@@ -131,7 +130,6 @@ void main() {
       final container = ProviderContainer(overrides: [
         ...sesionOverridesAdmin(),
         usuariosRepositoryProvider.overrideWithValue(repo),
-        passwordHasherProvider.overrideWithValue(testHasher),
       ]);
       addTearDown(container.dispose);
 
@@ -156,10 +154,7 @@ void main() {
       final actualizado = await repo.getById('vet-1');
       expect(actualizado!.nombre, 'Bruno Editado');
       expect(actualizado.email, 'bruno2@vet.com');
-      expect(
-        testHasher.verificar('NuevaClave123', actualizado.salt, actualizado.passwordHash),
-        isTrue,
-      );
+      // La contraseña se resetea vía Supabase Auth (no hay hash local).
     });
 
     testWidgets('Admin da de baja usuario', (tester) async {
@@ -240,3 +235,4 @@ void main() {
     });
   });
 }
+

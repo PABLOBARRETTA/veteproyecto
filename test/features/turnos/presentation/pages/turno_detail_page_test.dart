@@ -88,6 +88,9 @@ class _FakeListaEsperaRepository implements IListaEsperaRepository {
   Future<void> create(ListaEsperaEntry entry) async {}
 
   @override
+  Future<void> update(ListaEsperaEntry entry) async {}
+
+  @override
   Future<void> marcarPromovida(String id) async {}
 
   @override

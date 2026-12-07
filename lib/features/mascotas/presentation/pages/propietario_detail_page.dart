@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:veteproyecto/core/ui/permisos_ui.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
@@ -75,17 +74,31 @@ class PropietarioDetailPage extends ConsumerWidget {
           if (propietario != null && menuItems.isNotEmpty)
             PopupMenuButton<String>(
               onSelected: (value) async {
-                if (value == 'editar') {
-                  context.push('/propietarios/${propietario.id}/editar');
+                Permiso? permiso;
+                if (value == 'editar' || value == 'reactivar') {
+                  permiso = Permiso.clientesEditar;
                 } else if (value == 'dar_baja') {
-                  final confirmed =
-                      await _showConfirmDialog(context, propietario);
-                  if (confirmed == true && context.mounted) {
-                    await _darDeBaja(ref, context, propietario);
-                  }
-                } else if (value == 'reactivar') {
-                  await _reactivar(ref, context, propietario);
+                  permiso = Permiso.clientesDarDeBaja;
                 }
+                if (permiso == null) return;
+
+                await ejecutarConPermiso(
+                  context: context,
+                  puede: ref.read(puedeProvider(permiso)),
+                  accion: () async {
+                    if (value == 'editar') {
+                      context.push('/propietarios/${propietario.id}/editar');
+                    } else if (value == 'dar_baja') {
+                      final confirmed =
+                          await _showConfirmDialog(context, propietario);
+                      if (confirmed == true && context.mounted) {
+                        await _darDeBaja(ref, context, propietario);
+                      }
+                    } else if (value == 'reactivar') {
+                      await _reactivar(ref, context, propietario);
+                    }
+                  },
+                );
               },
               itemBuilder: (context) => menuItems,
             ),
@@ -487,10 +500,10 @@ class _MascotasList extends StatelessWidget {
           onTap: () => context.push('/mascotas/${mascota.id}'),
           leading: CircleAvatar(
             backgroundColor: VeteColors.dark().surface,
-            backgroundImage: mascota.foto != null && mascota.foto!.isNotEmpty
-                ? MemoryImage(base64Decode(mascota.foto!))
+            backgroundImage: (mascota.foto?.startsWith('http') ?? false)
+                ? NetworkImage(mascota.foto!)
                 : null,
-            child: mascota.foto == null || mascota.foto!.isEmpty
+            child: !(mascota.foto?.startsWith('http') ?? false)
                 ? Icon(Icons.pets, color: VeteColors.dark().textSecondary)
                 : null,
           ),

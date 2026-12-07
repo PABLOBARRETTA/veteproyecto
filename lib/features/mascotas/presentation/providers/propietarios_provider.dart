@@ -1,8 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
-import 'package:veteproyecto/features/mascotas/data/datasources/propietarios_dao.dart';
-import 'package:veteproyecto/features/mascotas/data/repositories/propietarios_repository_impl.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
+import 'package:veteproyecto/features/mascotas/domain/repositories/i_propietarios_repository.dart';
 import 'package:veteproyecto/features/mascotas/domain/models/visita_cliente.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/create_propietario_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/delete_propietario_usecase.dart';
@@ -12,15 +11,15 @@ import 'package:veteproyecto/features/mascotas/domain/usecases/list_propietarios
 import 'package:veteproyecto/features/mascotas/domain/usecases/propietarios_query.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/reactivate_propietario_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/update_propietario_usecase.dart';
+import 'package:veteproyecto/features/mascotas/infrastructure/repositories/propietarios_repository_supabase_impl.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 
-final propietariosDaoProvider =
-    Provider<PropietariosDao>((ref) => PropietariosDao());
-
-final propietariosRepositoryProvider = Provider<PropietariosRepositoryImpl>(
-  (ref) => PropietariosRepositoryImpl(ref.read(propietariosDaoProvider)),
-);
+final propietariosRepositoryProvider = Provider<IPropietariosRepository>((ref) {
+  return PropietariosRepositorySupabaseImpl(
+    supabase: ref.watch(supabaseClientProvider),
+  );
+});
 
 final getPropietariosUseCaseProvider = Provider<GetPropietariosUseCase>(
   (ref) => GetPropietariosUseCase(ref.read(propietariosRepositoryProvider)),

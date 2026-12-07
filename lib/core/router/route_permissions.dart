@@ -34,6 +34,13 @@ Permiso? permisoDeRuta(String location) {
 
   // Agenda / turnos
   if (s(0) == 'agenda') {
+    if (s(1) == 'veterinarios') {
+      if (s(2) == 'nuevo') return Permiso.veterinariosCrear;
+      if (s(2).isNotEmpty && s(3) == 'editar') {
+        return Permiso.veterinariosEditar;
+      }
+      return Permiso.veterinariosVer;
+    }
     return Permiso.turnosVer;
   }
 
@@ -43,10 +50,32 @@ Permiso? permisoDeRuta(String location) {
     return Permiso.recordatoriosVer;
   }
 
+  // Reportes
+  if (s(0) == 'reportes') {
+    return Permiso.reportesVer;
+  }
+
   // Consultas
   if (s(0) == 'consultas') {
     if (s(1) == 'nueva') return Permiso.historiaClinicaCrear;
     return Permiso.historiaClinicaVer;
+  }
+
+  // Inventario
+  if (s(0) == 'inventario') {
+    if (s(1) == 'nuevo') return Permiso.inventarioCrear;
+    if (s(1).isNotEmpty && s(2) == 'editar') {
+      return Permiso.inventarioEditar;
+    }
+    if (s(1).isNotEmpty && s(2) == 'baja') {
+      return Permiso.inventarioDarDeBaja;
+    }
+    return Permiso.inventarioVer;
+  }
+
+  // Ventas
+  if (s(0) == 'ventas') {
+    return Permiso.ventasCrear;
   }
 
   // Usuarios

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +32,7 @@ void main() {
       expect(result, isNull);
     });
 
-    test('pickAndCompressImage returns base64 string when image selected',
+    test('pickAndCompressImage returns compressed bytes when image selected',
         () async {
       // Arrange: mock returns XFile with test image
       final testImageBytes = _createTestImage(width: 100, height: 100);
@@ -46,11 +45,11 @@ void main() {
 
       // Assert
       expect(result, isNotNull);
-      expect(result, isA<String>());
+      expect(result, isA<Uint8List>());
       expect(result!.length, greaterThan(0));
     });
 
-    test('Returned base64 string is valid format', () async {
+    test('Returned bytes decode as a valid image', () async {
       // Arrange
       final testImageBytes = _createTestImage(width: 100, height: 100);
       when(() => mockImagePicker.pickImage(source: ImageSource.gallery))
@@ -62,12 +61,9 @@ void main() {
 
       // Assert
       expect(result, isNotNull);
-      // Valid base64 should not throw when decoded
-      expect(() => base64Decode(result!), returnsNormally);
-      // Should decode to valid bytes
-      final decoded = base64Decode(result!);
-      expect(decoded, isA<Uint8List>());
-      expect(decoded.length, greaterThan(0));
+      expect(result, isA<Uint8List>());
+      expect(result!.length, greaterThan(0));
+      expect(img.decodeImage(result), isNotNull);
     });
 
     test('pickAndCompressImage resizes image to max 800px', () async {
@@ -82,7 +78,7 @@ void main() {
 
       // Assert
       expect(result, isNotNull);
-      final decoded = base64Decode(result!);
+      final decoded = result!;
       final image = img.decodeImage(decoded);
       expect(image, isNotNull);
       expect(image!.width, lessThanOrEqualTo(800));
@@ -101,7 +97,7 @@ void main() {
 
       // Assert
       expect(result, isNotNull);
-      final decoded = base64Decode(result!);
+      final decoded = result!;
       // Verify output is smaller than uncompressed (reasonable size)
       // Original is ~500KB, compressed should be significantly smaller
       expect(decoded.length, lessThan(testImageBytes.length));
@@ -124,7 +120,7 @@ void main() {
       expect(result, isNull);
     });
 
-    test('Round-trip: decode base64 result back to image', () async {
+    test('Compressed bytes decode back to a valid image', () async {
       // Arrange
       final testImageBytes = _createTestImage(width: 200, height: 200);
       when(() => mockImagePicker.pickImage(source: ImageSource.gallery))
@@ -132,11 +128,11 @@ void main() {
               XFile.fromData(testImageBytes, mimeType: 'image/jpeg'));
 
       // Act
-      final base64Result = await service.pickAndCompressImage();
+      final compressedBytes = await service.pickAndCompressImage();
 
       // Assert - decode and verify integrity
-      expect(base64Result, isNotNull);
-      final decodedBytes = base64Decode(base64Result!);
+      expect(compressedBytes, isNotNull);
+      final decodedBytes = compressedBytes!;
       final decodedImage = img.decodeImage(decodedBytes);
       expect(decodedImage, isNotNull);
       expect(decodedImage!.width, lessThanOrEqualTo(200));

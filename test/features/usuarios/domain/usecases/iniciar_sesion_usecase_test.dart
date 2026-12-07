@@ -5,19 +5,11 @@ import 'package:veteproyecto/features/usuarios/domain/usecases/iniciar_sesion_us
 import '../../../../helpers/usuarios_test_helpers.dart';
 
 void main() {
-  late FakeUsuariosRepository repository;
-  late IniciarSesionUseCase useCase;
-
-  setUp(() {
-    repository = FakeUsuariosRepository();
-    useCase = IniciarSesionUseCase(repository, testHasher);
-  });
-
   group('IniciarSesionUseCase - REQ-060/REQ-084', () {
     test('con credenciales válidas devuelve el usuario', () async {
       final usuario = buildUsuario(email: 'ana@vet.com');
-      repository = FakeUsuariosRepository(usuarios: [usuario]);
-      useCase = IniciarSesionUseCase(repository, testHasher);
+      final repository = FakeAuthRepository(usuario: usuario);
+      final useCase = IniciarSesionUseCase(repository);
 
       final resultado = await useCase(
         email: 'ana@vet.com',
@@ -25,35 +17,23 @@ void main() {
       );
 
       expect(resultado, usuario);
+      expect(repository.loginCount, 1);
     });
 
-    test('normaliza el email antes de buscar (mayúsculas y espacios)',
-        () async {
+    test('normaliza el email antes de autenticar (espacios)', () async {
       final usuario = buildUsuario(email: 'ana@vet.com');
-      repository = FakeUsuariosRepository(usuarios: [usuario]);
-      useCase = IniciarSesionUseCase(repository, testHasher);
+      final repository = FakeAuthRepository(usuario: usuario);
+      final useCase = IniciarSesionUseCase(repository);
 
-      final resultado = await useCase(
-        email: '  ANA@VET.COM ',
-        password: testPassword,
-      );
+      await useCase(email: '  ana@vet.com  ', password: testPassword);
 
-      expect(resultado.id, usuario.id);
-    });
-
-    test('email inexistente lanza CredencialesInvalidasException', () async {
-      await expectLater(
-        useCase(email: 'nadie@vet.com', password: testPassword),
-        throwsA(isA<CredencialesInvalidasException>()),
-      );
+      expect(repository.lastEmail, 'ana@vet.com');
     });
 
     test('contraseña incorrecta lanza CredencialesInvalidasException',
         () async {
-      repository = FakeUsuariosRepository(
-        usuarios: [buildUsuario(email: 'ana@vet.com')],
-      );
-      useCase = IniciarSesionUseCase(repository, testHasher);
+      final repository = FakeAuthRepository(usuario: buildUsuario());
+      final useCase = IniciarSesionUseCase(repository);
 
       await expectLater(
         useCase(email: 'ana@vet.com', password: 'OtraClave123'),
@@ -61,46 +41,16 @@ void main() {
       );
     });
 
-    test('usuario inactivo con contraseña correcta lanza '
-        'UsuarioInactivoException', () async {
-      repository = FakeUsuariosRepository(
-        usuarios: [buildUsuario(email: 'ana@vet.com', activo: false)],
+    test('usuario inactivo lanza UsuarioInactivoException', () async {
+      final repository = FakeAuthRepository(
+        usuario: buildUsuario(activo: false),
+        error: const UsuarioInactivoException(),
       );
-      useCase = IniciarSesionUseCase(repository, testHasher);
+      final useCase = IniciarSesionUseCase(repository);
 
       await expectLater(
         useCase(email: 'ana@vet.com', password: testPassword),
         throwsA(isA<UsuarioInactivoException>()),
-      );
-    });
-
-    test('usuario inactivo con contraseña incorrecta no revela el estado',
-        () async {
-      repository = FakeUsuariosRepository(
-        usuarios: [buildUsuario(email: 'ana@vet.com', activo: false)],
-      );
-      useCase = IniciarSesionUseCase(repository, testHasher);
-
-      await expectLater(
-        useCase(email: 'ana@vet.com', password: 'OtraClave123'),
-        throwsA(isA<CredencialesInvalidasException>()),
-      );
-    });
-
-    test('no compara la contraseña en texto plano', () async {
-      final usuario = buildUsuario(email: 'ana@vet.com');
-      repository = FakeUsuariosRepository(usuarios: [usuario]);
-      useCase = IniciarSesionUseCase(repository, testHasher);
-
-      final resultado = await useCase(
-        email: 'ana@vet.com',
-        password: testPassword,
-      );
-
-      expect(resultado.passwordHash, isNot(equals(testPassword)));
-      expect(
-        testHasher.verificar(testPassword, resultado.salt, resultado.passwordHash),
-        isTrue,
       );
     });
   });

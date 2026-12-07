@@ -154,13 +154,9 @@ class _ConsultaDetailBody extends StatelessWidget {
                     ),
                     itemCount: consulta.adjuntos.length,
                     itemBuilder: (context, index) {
-                      final base64 = consulta.adjuntos[index];
                       return FilePreviewCard(
-                        file: AttachmentFile(
-                          base64Data: base64,
-                          filename: 'adjunto',
-                          type: AttachmentType.image,
-                          sizeBytes: base64.length,
+                        file: AttachmentFile.fromUrl(
+                          consulta.adjuntos[index],
                           uploadedAt: consulta.fechaAlta,
                         ),
                       );

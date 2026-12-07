@@ -125,12 +125,10 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     }
   }
 
-  Future<void> _cancelar(BuildContext context, WidgetRef ref) async {
+    Future<void> _cancelar(BuildContext context, WidgetRef ref) async {
     try {
-      final resultado =
-          await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
-      ref.read(promocionPropuestaProvider.notifier).state =
-          resultado.promocionPropuesta;
+      await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
+      ref.invalidate(promocionesDisponiblesProvider);
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
       invalidateRecordatorios(ref.invalidate);
       if (!context.mounted) return;
@@ -143,10 +141,8 @@ class _TurnoDetalleContenido extends ConsumerWidget {
 
   Future<void> _marcarAusente(BuildContext context, WidgetRef ref) async {
     try {
-      final resultado =
-          await ref.read(markTurnoAusenteUseCaseProvider).call(turno.id);
-      ref.read(promocionPropuestaProvider.notifier).state =
-          resultado.promocionPropuesta;
+      await ref.read(markTurnoAusenteUseCaseProvider).call(turno.id);
+      ref.invalidate(promocionesDisponiblesProvider);
       invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
       invalidateRecordatorios(ref.invalidate);
       if (!context.mounted) return;

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +12,12 @@ import 'package:veteproyecto/core/ui/widgets/vete_image_picker.dart';
 
 // Mock ImagePickerService
 class MockImagePickerService extends Mock implements ImagePickerService {}
+
+const _validImageBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+final _compressedBytes = base64Decode(_validImageBase64);
+const _storedUrl = 'https://example.com/foto.jpg';
 
 void main() {
   group('VeteImagePicker Widget Tests', () {
@@ -37,10 +46,6 @@ void main() {
     });
 
     testWidgets('Shows preview when initialImage is provided', (tester) async {
-      // 1x1 red pixel PNG encoded in base64
-      const base64Image =
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -50,7 +55,7 @@ void main() {
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (_) {},
-                initialImage: base64Image,
+                initialImage: _storedUrl,
               ),
             ),
           ),
@@ -86,12 +91,10 @@ void main() {
 
     testWidgets('Valid image selected shows preview and calls callback',
         (tester) async {
-      const base64Image =
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-      String? capturedImage;
+      Uint8List? capturedBytes;
 
       when(() => mockService.pickAndCompressImage())
-          .thenAnswer((_) async => base64Image);
+          .thenAnswer((_) async => _compressedBytes);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -101,7 +104,7 @@ void main() {
           child: MaterialApp(
             home: Scaffold(
               body: VeteImagePicker(
-                onImageSelected: (image) => capturedImage = image,
+                onImageSelected: (bytes) => capturedBytes = bytes,
               ),
             ),
           ),
@@ -113,11 +116,11 @@ void main() {
       await tester.pump(); // Complete async operation
 
       expect(find.byType(Image), findsOneWidget);
-      expect(capturedImage, equals(base64Image));
+      expect(capturedBytes, equals(_compressedBytes));
     });
 
     testWidgets('User cancels picker - no changes', (tester) async {
-      String? capturedImage = 'initial';
+      Uint8List? capturedBytes;
 
       when(() => mockService.pickAndCompressImage())
           .thenAnswer((_) async => null); // User cancelled
@@ -130,7 +133,7 @@ void main() {
           child: MaterialApp(
             home: Scaffold(
               body: VeteImagePicker(
-                onImageSelected: (image) => capturedImage = image,
+                onImageSelected: (bytes) => capturedBytes = bytes,
               ),
             ),
           ),
@@ -142,15 +145,13 @@ void main() {
       await tester.pump();
 
       expect(find.text('Agregar foto'), findsOneWidget); // Button still visible
-      expect(capturedImage, equals('initial')); // Callback not called
+      expect(capturedBytes, isNull); // Callback not called
       expect(find.byType(Image), findsNothing);
     });
 
     testWidgets('Tapping X button removes image and calls callback with null',
         (tester) async {
-      const base64Image =
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-      String? capturedImage;
+      Uint8List? capturedBytes;
 
       await tester.pumpWidget(
         ProviderScope(
@@ -160,8 +161,8 @@ void main() {
           child: MaterialApp(
             home: Scaffold(
               body: VeteImagePicker(
-                onImageSelected: (image) => capturedImage = image,
-                initialImage: base64Image,
+                onImageSelected: (bytes) => capturedBytes = bytes,
+                initialImage: _storedUrl,
               ),
             ),
           ),
@@ -178,7 +179,7 @@ void main() {
       // Verify image removed and callback called with null
       expect(find.byType(Image), findsNothing);
       expect(find.text('Agregar foto'), findsOneWidget);
-      expect(capturedImage, isNull);
+      expect(capturedBytes, isNull);
     });
 
     testWidgets('Service error shows SnackBar with error message',
@@ -209,8 +210,6 @@ void main() {
     });
 
     testWidgets('Preview image size is 150x150px', (tester) async {
-      const base64Image =
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
       await tester.pumpWidget(
         ProviderScope(
@@ -221,7 +220,7 @@ void main() {
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (_) {},
-                initialImage: base64Image,
+                initialImage: _storedUrl,
               ),
             ),
           ),
@@ -253,10 +252,6 @@ void main() {
         ),
       );
 
-      final button = tester.widget<OutlinedButton>(
-        find.byType(OutlinedButton),
-      );
-
       final icon = tester.widget<Icon>(
         find.descendant(
           of: find.byType(OutlinedButton),
@@ -270,14 +265,9 @@ void main() {
 
     testWidgets('Loading state shows CircularProgressIndicator',
         (tester) async {
-      const base64Image =
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-
-      // Create a delayed future that we can control
-      var completer = false;
       when(() => mockService.pickAndCompressImage()).thenAnswer((_) async {
         await Future.delayed(const Duration(milliseconds: 100));
-        return base64Image;
+        return _compressedBytes;
       });
 
       await tester.pumpWidget(

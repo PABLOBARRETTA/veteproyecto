@@ -1,20 +1,17 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
-import 'package:veteproyecto/core/database/dev_seed.dart';
+import 'package:flutter_test/flutter_test.dart' hide ErrorFormatter;
+import 'package:veteproyecto/core/errors/error_formatter.dart';
+import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
-import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
-import 'package:veteproyecto/features/mascotas/data/models/mascotas_table.dart';
-import 'package:veteproyecto/features/turnos/data/models/lista_espera_entry_collection.dart';
-import 'package:veteproyecto/features/turnos/data/models/turno_collection.dart';
-import 'package:veteproyecto/features/turnos/data/models/veterinario_collection.dart';
-import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_entry.dart';
+import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_estado.dart';
+import 'package:veteproyecto/features/turnos/domain/exceptions/turno_exceptions.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
+
+import '../../../helpers/sesion_test_helpers.dart';
+import '../../../helpers/supabase_test_helpers.dart';
 
 ThemeData _testTheme() {
   final colors = VeteColors.dark();
@@ -37,16 +34,9 @@ const _mascotaId = 'mascota-e2e';
 const _mascotaEsperaId = 'mascota-espera-e2e';
 const _entryId = 'espera-e2e';
 const _motivo = 'Control anual E2E';
+const _veterinarioId = 'vet-e2e';
+const _veterinarioNombre = 'Dra. Ana García';
 
-/// Cede control al event loop real para que el I/O de Hive complete y recién
-/// después settlea en el fake-async zone.
-///
-/// Igual que `historia_clinica_integration_test.dart`: las escrituras/lecturas
-/// de Hive son I/O real y no resuelven dentro del fake-async zone; hay que
-/// cederle el control con [WidgetTester.runAsync]. El `pumpAndSettle` va FUERA
-/// del `runAsync`: si se ejecuta adentro, el `CircularProgressIndicator` del
-/// submit anima indefinidamente porque la continuación del `Future` recién se
-/// procesa al volver al fake-async zone, y el settle termina en timeout.
 Future<void> _settle(WidgetTester tester) async {
   await tester.runAsync(
     () => Future<void>.delayed(const Duration(milliseconds: 150)),
@@ -69,9 +59,6 @@ Future<void> _confirmarFechaHoy(WidgetTester tester) async {
   await _tap(tester, find.text('OK'));
 }
 
-/// Setea una hora exacta vía el modo de entrada por teclado del
-/// `TimePickerDialog` (mismo helper que `turno_form_page_test.dart`, que
-/// fuerza AM para no depender del reloj real del entorno de test).
 Future<void> _setearHora(
   WidgetTester tester,
   Key fieldKey,
@@ -130,91 +117,55 @@ Future<void> _guardar(WidgetTester tester) async {
 }
 
 void main() {
-  late Directory tempDir;
-  late Box<TurnoCollection> turnosBox;
-  late Box<VeterinarioCollection> veterinariosBox;
-  late Box<ListaEsperaEntryCollection> listaEsperaBox;
-  late Box mascotasBox;
-  late String veterinarioId;
-  late String veterinarioNombre;
-
-  setUpAll(() async {
-    // Directorio de trabajo del test DENTRO del proyecto (no en el TEMP del
-    // sistema): el Hive de prueba vive y se destruye acá.
-    final base = Directory('build/test_hive_e2e');
-    if (base.existsSync()) {
-      base.deleteSync(recursive: true);
-    }
-    base.createSync(recursive: true);
-    tempDir = await base.createTemp('turnos_e2e_');
-    Hive.init(tempDir.path);
-    Hive.registerAdapter(VeterinarioCollectionAdapter());
-    Hive.registerAdapter(TurnoCollectionAdapter());
-    Hive.registerAdapter(ListaEsperaEntryCollectionAdapter());
-  });
+  late FakePostgrestBackend backend;
 
   setUp(() async {
-    turnosBox = await Hive.openBox<TurnoCollection>('turnos');
-    veterinariosBox =
-        await Hive.openBox<VeterinarioCollection>('veterinarios');
-    listaEsperaBox =
-        await Hive.openBox<ListaEsperaEntryCollection>('lista_espera');
-    mascotasBox = await Hive.openBox('mascotas');
+    backend = FakePostgrestBackend('turnos');
+    backend.rowsFor('veterinarios').add({
+      'id': _veterinarioId,
+      'nombre': _veterinarioNombre,
+      'especialidad': 'Medicina general',
+      'activo': true,
+      'fecha_alta': DateTime(2026, 1, 1).toIso8601String(),
+    });
+    backend.rowsFor('mascotas').add({
+      'id': _mascotaId,
+      'nombre': 'Firulais',
+      'especie': 'perro',
+      'sexo': 'macho',
+      'propietario_id': 'prop-1',
+      'estado': true,
+      'fecha_alta': DateTime(2026, 1, 1).toIso8601String(),
+    });
 
-    // T5.2: reutiliza el helper de seeding de T2.5.2 — al menos 1 veterinario
-    // disponible sin UI de alta.
-    await seedVeterinariosIfEmpty(veterinariosBox);
-    final veterinario = veterinariosBox.values.first;
-    veterinarioId = veterinario.id;
-    veterinarioNombre = veterinario.nombre;
-
-    await mascotasBox.put(
-      _mascotaId,
-      MascotaCollection(
-        id: _mascotaId,
-        nombre: 'Firulais',
-        especie: Especie.perro,
-        sexo: Sexo.macho,
-        propietarioId: 'prop-1',
-      ).toMap(),
-    );
-
-    final candidato = ListaEsperaEntry(
-      id: _entryId,
-      mascotaId: _mascotaEsperaId,
-      veterinarioId: veterinarioId,
-      motivo: 'Vacuna anual pendiente',
-      fechaSolicitud: DateTime(2026, 1, 1),
-      estado: ListaEsperaEstado.esperando,
-    );
-    await listaEsperaBox.put(
-      _entryId,
-      ListaEsperaEntryCollection.fromEntity(candidato),
-    );
-  });
-
-  tearDown(() async {
-    await turnosBox.clear();
-    await turnosBox.close();
-    await veterinariosBox.clear();
-    await veterinariosBox.close();
-    await listaEsperaBox.clear();
-    await listaEsperaBox.close();
-    await mascotasBox.clear();
-    await mascotasBox.close();
-  });
-
-  tearDownAll(() async {
-    await Hive.close();
-    await Future.delayed(const Duration(milliseconds: 100));
-    try {
-      await tempDir.delete(recursive: true);
-    } catch (e) {
-      debugPrint('Warning: no se pudo borrar tempDir (no crítico): $e');
-    }
+    backend.rowsFor('lista_espera').add({
+      'id': _entryId,
+      'mascota_id': _mascotaEsperaId,
+      'veterinario_id': _veterinarioId,
+      'motivo': 'Vacuna anual pendiente',
+      'fecha_solicitud': DateTime(2026, 1, 1).toIso8601String(),
+      'estado': ListaEsperaEstado.esperando.name,
+      'observaciones': null,
+    });
   });
 
   Widget wrapAgenda() => ProviderScope(
+        overrides: [
+          ...sesionOverridesAdmin(),
+          supabaseClientProvider.overrideWithValue(backend.client),
+          promocionesPollingIntervalProvider.overrideWithValue(
+            const Duration(milliseconds: 200),
+          ),
+          // Fija "ahora" a la medianoche de hoy: el turno de este flujo se
+          // crea siempre para hoy 10:00-11:00 (hora fija), y si el test
+          // corre en la vida real después de las 11:00, la regla de "no
+          // proponer huecos ya pasados" lo excluiría por timing, no por
+          // lógica de negocio real.
+          relojProvider.overrideWithValue(() {
+            final ahora = DateTime.now();
+            return DateTime(ahora.year, ahora.month, ahora.day);
+          }),
+        ],
         child: MaterialApp(
           theme: _testTheme(),
           home: const AgendaPage(),
@@ -229,36 +180,41 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    // 1) Agendar un turno vía TurnoFormPage (REQ-001).
     await tester.pumpWidget(wrapAgenda());
     await _settle(tester);
     await _abrirFormulario(tester);
-    await _completarFormulario(tester, veterinarioNombre: veterinarioNombre);
+    await _completarFormulario(tester, veterinarioNombre: _veterinarioNombre);
     await _guardar(tester);
 
-    expect(turnosBox, hasLength(1));
-    final original = turnosBox.values.single;
-    expect(original.estado, TurnoEstado.pendiente.name);
-    expect(original.veterinarioId, veterinarioId);
-    expect(original.mascotaId, _mascotaId);
-    expect(original.fechaHoraInicio.hour, 10);
-    expect(original.fechaHoraFin.hour, 11);
+    expect(backend.rows, hasLength(1));
+    final original = backend.rows.single;
+    final originalId = original['id'] as String;
+    expect(original['estado'], TurnoEstado.pendiente.name);
+    expect(original['veterinario_id'], _veterinarioId);
+    expect(original['mascota_id'], _mascotaId);
+    expect(DateTime.parse(original['fecha_hora_inicio'] as String).hour, 10);
+    expect(DateTime.parse(original['fecha_hora_fin'] as String).hour, 11);
 
-    // 2) Intentar agendar un duplicado en el mismo horario/veterinario:
-    // rechazo visible por solapamiento y sin persistencia (REQ-001 Esc.1.2).
     await _abrirFormulario(tester);
-    await _completarFormulario(tester, veterinarioNombre: veterinarioNombre);
+    await _completarFormulario(tester, veterinarioNombre: _veterinarioNombre);
     await _guardar(tester);
 
     expect(find.byKey(const Key('turno_form_error')), findsOneWidget);
-    expect(find.textContaining('TurnoOverlapException'), findsOneWidget);
-    expect(turnosBox, hasLength(1));
+    final mensajeEsperado = ErrorFormatter.toUserMessage(
+      TurnoOverlapException(
+        'El turno propuesto solapa con un turno activo del veterinario '
+        '"$_veterinarioId"',
+      ),
+    );
+    expect(find.text(mensajeEsperado), findsOneWidget);
+    expect(find.textContaining('TurnoOverlapException'), findsNothing,
+        reason: 'no debe mostrarse el nombre técnico de la excepción');
+    expect(backend.rows, hasLength(1));
     await tester.pageBack();
     await _settle(tester);
 
-    // 3) Cancelar el turno original vía la UI (REQ-003).
     final cancelarOriginal =
-        find.byKey(Key('btn_cancelar_turno_${original.id}'));
+        find.byKey(Key('btn_cancelar_turno_$originalId'));
     await tester.scrollUntilVisible(
       cancelarOriginal,
       300,
@@ -271,33 +227,32 @@ void main() {
     );
     await _tap(tester, cancelarOriginal);
 
-    final cancelado = turnosBox.get(original.id)!;
-    expect(cancelado.estado, TurnoEstado.cancelado.name);
+    final cancelado =
+        backend.rows.firstWhere((row) => row['id'] == originalId);
+    expect(cancelado['estado'], TurnoEstado.cancelado.name);
 
-    // 4) La propuesta de promoción aparece en ListaEsperaPanel (REQ-006).
     expect(find.byKey(const Key('lista_espera_panel')), findsOneWidget);
     final promoverCandidato = find.byKey(const Key('btn_promover_$_entryId'));
     expect(promoverCandidato, findsOneWidget);
     expect(find.text('Vacuna anual pendiente'), findsOneWidget);
 
-    // 5) Promover con confirmación explícita: se persiste el nuevo Turno y la
-    // ListaEsperaEntry queda `promovida` (REQ-007).
     await _tap(tester, promoverCandidato);
     expect(find.byKey(const Key('dialogo_confirmar_promocion')), findsOneWidget);
     await _tap(tester, find.byKey(const Key('btn_confirmar_promocion')));
 
     expect(find.byKey(const Key('lista_espera_panel')), findsNothing);
-    expect(turnosBox, hasLength(2));
+    expect(backend.rows, hasLength(2));
 
-    final promovido = turnosBox.values
-        .firstWhere((t) => t.mascotaId == _mascotaEsperaId);
-    expect(promovido.veterinarioId, veterinarioId);
-    expect(promovido.estado, TurnoEstado.pendiente.name);
-    expect(promovido.motivo, 'Vacuna anual pendiente');
-    expect(promovido.fechaHoraInicio.hour, 10);
-    expect(promovido.fechaHoraFin.hour, 11);
+    final promovido = backend.rows
+        .firstWhere((row) => row['mascota_id'] == _mascotaEsperaId);
+    expect(promovido['veterinario_id'], _veterinarioId);
+    expect(promovido['estado'], TurnoEstado.pendiente.name);
+    expect(promovido['motivo'], 'Vacuna anual pendiente');
+    expect(DateTime.parse(promovido['fecha_hora_inicio'] as String).hour, 10);
+    expect(DateTime.parse(promovido['fecha_hora_fin'] as String).hour, 11);
 
-    final entryPromovida = listaEsperaBox.get(_entryId)!;
-    expect(entryPromovida.estado, ListaEsperaEstado.promovida.name);
+    final entryPromovida = backend.rowsFor('lista_espera')
+        .firstWhere((row) => row['id'] == _entryId);
+    expect(entryPromovida['estado'], ListaEsperaEstado.promovida.name);
   });
 }

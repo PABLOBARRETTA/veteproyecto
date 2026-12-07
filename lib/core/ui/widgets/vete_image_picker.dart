@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,29 +13,17 @@ import '../tokens/vete_spacing.dart';
 ///
 /// Features:
 /// - Image picking via [ImagePickerService] (delegates compression)
-/// - Preview with 150x150px constraint
+/// - Preview with 150x150px constraint (local bytes or stored URL)
 /// - Error handling with SnackBar
 /// - Kanagawa design tokens compliance
-///
-/// **Usage:**
-/// ```dart
-/// VeteImagePicker(
-///   onImageSelected: (base64Image) {
-///     // Handle image selection
-///   },
-///   initialImage: existingBase64Image, // Optional
-/// )
-/// ```
 class VeteImagePicker extends ConsumerStatefulWidget {
   /// Callback invoked when an image is selected or removed.
   ///
-  /// - Non-null base64 string when image is selected
+  /// - Compressed bytes when a new image is selected
   /// - null when image is removed
-  final void Function(String? base64Image) onImageSelected;
+  final void Function(Uint8List? bytes) onImageSelected;
 
-  /// Optional initial image to display in preview mode.
-  ///
-  /// Must be a valid base64-encoded image string.
+  /// Optional public URL of an already stored image to display in preview.
   final String? initialImage;
 
   const VeteImagePicker({
@@ -49,55 +37,45 @@ class VeteImagePicker extends ConsumerStatefulWidget {
 }
 
 class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
-  String? _imageBase64;
+  Uint8List? _newBytes;
+  bool _removed = false;
   bool _isLoading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _imageBase64 = widget.initialImage;
-  }
+  String? get _storedUrl => _removed ? null : widget.initialImage;
 
-  /// Picks an image using [ImagePickerService] and handles compression.
-  ///
-  /// Shows loading state during operation.
-  /// On success: updates preview and calls [onImageSelected].
-  /// On error: displays SnackBar with error message.
-  /// On cancel: returns to idle state without changes.
   Future<void> _pickImage() async {
     setState(() => _isLoading = true);
 
     try {
-      // Delegate compression to ImagePickerService
       final service = ref.read(imagePickerServiceProvider);
-      final base64Image = await service.pickAndCompressImage();
+      final bytes = await service.pickAndCompressImage();
 
-      if (base64Image == null) {
-        // User cancelled picker
+      if (bytes == null) {
         setState(() => _isLoading = false);
         return;
       }
 
-      // Update state and notify parent
       setState(() {
-        _imageBase64 = base64Image;
+        _newBytes = bytes;
+        _removed = false;
         _isLoading = false;
       });
 
-      widget.onImageSelected(base64Image);
+      widget.onImageSelected(bytes);
     } catch (e) {
       setState(() => _isLoading = false);
       _showError('Error al procesar la imagen');
     }
   }
 
-  /// Removes the current image and notifies parent.
   void _removeImage() {
-    setState(() => _imageBase64 = null);
+    setState(() {
+      _newBytes = null;
+      _removed = true;
+    });
     widget.onImageSelected(null);
   }
 
-  /// Shows error feedback using SnackBar with Kanagawa error color.
   void _showError(String message) {
     if (!mounted) return;
     final colors = VeteColors.dark();
@@ -117,14 +95,13 @@ class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
       );
     }
 
-    if (_imageBase64 != null) {
+    if (_newBytes != null || _storedUrl != null) {
       return _buildPreview();
     }
 
     return _buildButton();
   }
 
-  /// Builds the "Agregar foto" button with Kanagawa accent color.
   Widget _buildButton() {
     final colors = VeteColors.dark();
 
@@ -148,15 +125,17 @@ class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
     );
   }
 
-  /// Builds the image preview with 150x150px constraint.
-  ///
-  /// Shows:
-  /// - Rounded border with Kanagawa accent color
-  /// - Remove button (X) in top-right corner
-  /// - Base64-decoded image with cover fit
   Widget _buildPreview() {
     final colors = VeteColors.dark();
-    final bytes = base64Decode(_imageBase64!);
+    final image = _newBytes != null
+        ? Image.memory(_newBytes!, fit: BoxFit.cover)
+        : Image.network(
+            _storedUrl!,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => Center(
+              child: Icon(Icons.broken_image, color: colors.error),
+            ),
+          );
 
     return Stack(
       children: [
@@ -176,10 +155,7 @@ class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(VeteRadii.md),
-            child: Image.memory(
-              bytes,
-              fit: BoxFit.cover,
-            ),
+            child: image,
           ),
         ),
         Positioned(

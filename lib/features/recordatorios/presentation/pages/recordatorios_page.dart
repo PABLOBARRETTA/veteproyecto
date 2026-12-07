@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
@@ -6,6 +7,8 @@ import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
+import 'package:veteproyecto/features/recordatorios/domain/usecases/construir_mensaje_usecase.dart';
+import 'package:veteproyecto/features/recordatorios/domain/usecases/normalizar_telefono_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/presentation/widgets/alerta_card.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
@@ -25,6 +28,9 @@ class RecordatoriosPage extends ConsumerStatefulWidget {
 }
 
 class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
+  static const _normalizarTelefono = NormalizarTelefonoUseCase();
+  static const _construirMensaje = ConstruirMensajeUseCase();
+
   FiltroRecordatorios _filtro = FiltroRecordatorios.todas;
   final Set<String> _enviando = <String>{};
 
@@ -38,12 +44,33 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
     };
   }
 
-  Future<void> _enviar(Alerta alerta) async {
-    if (_enviando.contains(alerta.clave)) return;
-    setState(() => _enviando.add(alerta.clave));
+  String _claveGrupo(Alerta alerta) {
+    final telefono = _normalizarTelefono(alerta.telefonoRaw) ??
+        alerta.telefonoRaw.trim();
+    final fecha = alerta.fechaEvento;
+    final dia = '${fecha.year}-'
+        '${fecha.month.toString().padLeft(2, '0')}-'
+        '${fecha.day.toString().padLeft(2, '0')}';
+    return '${alerta.propietarioId}|$telefono|$dia';
+  }
+
+  List<Alerta> _grupoDe(Alerta alerta, List<Alerta> todas) {
+    final clave = _claveGrupo(alerta);
+    return todas.where((a) => _claveGrupo(a) == clave).toList();
+  }
+
+  Future<void> _enviar(Alerta alerta, List<Alerta> todas) async {
+    final grupo = _grupoDe(alerta, todas);
+    final claves = grupo.map((a) => a.clave).toSet();
+    if (claves.any(_enviando.contains)) return;
+    setState(() => _enviando.addAll(claves));
 
     try {
-      final abierto = await ref.read(abrirWhatsAppUseCaseProvider).call(alerta);
+      final mensaje = _construirMensaje.grupal(grupo);
+      await Clipboard.setData(ClipboardData(text: mensaje));
+
+      final abierto =
+          await ref.read(abrirWhatsAppUseCaseProvider).callGrupo(grupo);
       if (!mounted) return;
 
       if (!abierto) {
@@ -53,15 +80,58 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
         return;
       }
 
-      await ref.read(marcarAlertaGestionadaUseCaseProvider).call(alerta);
+      setState(() => _enviando.removeAll(claves));
+      final confirmado = await _preguntarSiEnvio();
+      if (!mounted) return;
+
+      if (confirmado != true) {
+        _mostrarMensaje('Mensaje copiado. La alerta sigue pendiente.');
+        return;
+      }
+
+      for (final pendiente in grupo) {
+        await ref
+            .read(marcarAlertaGestionadaUseCaseProvider)
+            .call(pendiente);
+      }
       invalidateRecordatorios(ref.invalidate);
       if (!mounted) return;
-      _mostrarMensaje('WhatsApp abierto. Alerta marcada como gestionada.');
+      _mostrarMensaje(
+        grupo.length > 1
+            ? 'WhatsApp abierto. ${grupo.length} alertas marcadas como '
+                'gestionadas.'
+            : 'WhatsApp abierto. Alerta marcada como gestionada.',
+      );
     } finally {
       if (mounted) {
-        setState(() => _enviando.remove(alerta.clave));
+        setState(() => _enviando.removeAll(claves));
       }
     }
+  }
+
+  Future<bool?> _preguntarSiEnvio() {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Enviaste el mensaje?'),
+        content: const Text(
+          'El mensaje quedó copiado como respaldo. Confirmá si ya lo enviaste '
+          'para marcarlo como gestionado.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('btn_no_enviado'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('No todavía'),
+          ),
+          FilledButton(
+            key: const Key('btn_si_enviado'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Sí, enviado'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _mostrarMensaje(String mensaje) {
@@ -148,7 +218,7 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
                       child: AlertaCard(
                         alerta: alerta,
                         enviando: _enviando.contains(alerta.clave),
-                        onWhatsApp: () => _enviar(alerta),
+                        onWhatsApp: () => _enviar(alerta, alertas),
                       ),
                     );
                   },

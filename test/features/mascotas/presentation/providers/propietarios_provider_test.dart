@@ -1,19 +1,15 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_repository.dart';
-import 'package:veteproyecto/features/mascotas/data/repositories/mascotas_repository_impl.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
+import 'package:veteproyecto/features/mascotas/domain/repositories/i_mascotas_repository.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/list_propietarios_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/propietarios_query.dart';
 import 'package:veteproyecto/features/mascotas/domain/usecases/reactivate_propietario_usecase.dart';
@@ -25,8 +21,9 @@ import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_repository.dart';
 
-class MockMascotasRepositoryImpl extends Mock
-    implements MascotasRepositoryImpl {}
+import '../../../../helpers/supabase_test_helpers.dart';
+
+class MockMascotasRepository extends Mock implements IMascotasRepository {}
 
 class MockTurnosRepository extends Mock implements ITurnosRepository {}
 
@@ -82,34 +79,20 @@ Consulta _consulta({
 }
 
 void main() {
-  late Directory tempDir;
-  late Box box;
   late ProviderContainer container;
+  late FakePostgrestBackend backend;
 
-  setUpAll(() async {
-    tempDir =
-        await Directory.systemTemp.createTemp('hive_propietarios_provider_');
-    Hive.init(tempDir.path);
-    box = await Hive.openBox('propietarios');
-  });
-
-  setUp(() async {
-    await box.clear();
-    container = ProviderContainer();
+  setUp(() {
+    backend = FakePostgrestBackend('propietarios');
+    container = ProviderContainer(
+      overrides: [
+        supabaseClientProvider.overrideWithValue(backend.client),
+      ],
+    );
   });
 
   tearDown(() {
     container.dispose();
-  });
-
-  tearDownAll(() async {
-    await Hive.close();
-    await Future.delayed(const Duration(milliseconds: 100));
-    try {
-      await tempDir.delete(recursive: true);
-    } catch (e) {
-      debugPrint('Warning: no se pudo borrar tempDir (no crítico): $e');
-    }
   });
 
   Future<Propietario> seed({
@@ -292,7 +275,7 @@ void main() {
 
   group('historialVisitasClienteProvider (REQ-050..053)', () {
     ProviderContainer buildContainer({
-      required MockMascotasRepositoryImpl mascotas,
+      required MockMascotasRepository mascotas,
       required MockTurnosRepository turnos,
       required MockConsultasRepository consultas,
     }) {
@@ -306,7 +289,7 @@ void main() {
     }
 
     test('agrega visitas de todas las mascotas en orden DESC', () async {
-      final mascotasRepo = MockMascotasRepositoryImpl();
+      final mascotasRepo = MockMascotasRepository();
       final turnosRepo = MockTurnosRepository();
       final consultasRepo = MockConsultasRepository();
 
@@ -355,7 +338,7 @@ void main() {
     });
 
     test('cliente sin mascotas devuelve historial vacio', () async {
-      final mascotasRepo = MockMascotasRepositoryImpl();
+      final mascotasRepo = MockMascotasRepository();
       final turnosRepo = MockTurnosRepository();
       final consultasRepo = MockConsultasRepository();
 
@@ -376,7 +359,7 @@ void main() {
     });
 
     test('propaga el error del repositorio como estado de error', () async {
-      final mascotasRepo = MockMascotasRepositoryImpl();
+      final mascotasRepo = MockMascotasRepository();
       final turnosRepo = MockTurnosRepository();
       final consultasRepo = MockConsultasRepository();
 

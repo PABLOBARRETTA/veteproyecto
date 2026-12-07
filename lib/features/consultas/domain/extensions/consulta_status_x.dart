@@ -3,8 +3,8 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.
 /// Matriz ÚNICA de editabilidad (soft-lock) del dominio.
 ///
 /// Fuente única de verdad consumida tanto por la UI del formulario como por
-/// la capa de persistencia (REQ-026). Antes la matriz estaba duplicada en
-/// `ConsultaFormPage` y `ConsultaCollection`.
+/// la capa de persistencia (REQ-026). Antes la matriz estaba duplicada entre
+/// la UI y la persistencia.
 ///
 /// Campos bloqueados cuando estado=finalizada:
 /// - diagnostico, tratamiento, sintomas, fechaConsulta, veterinario, adjuntos

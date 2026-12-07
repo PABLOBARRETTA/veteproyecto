@@ -5,8 +5,6 @@ import 'package:hive/hive.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:veteproyecto/core/database/isar_database.dart';
 import 'package:veteproyecto/features/turnos/data/models/lista_espera_entry_collection.dart';
-import 'package:veteproyecto/features/turnos/data/models/turno_collection.dart';
-import 'package:veteproyecto/features/turnos/data/models/veterinario_collection.dart';
 
 /// Redirige getApplicationDocumentsPath() hacia un tempDir, evitando el
 /// canal de plataforma real que Hive.initFlutter() invoca por detrás.
@@ -24,7 +22,7 @@ void main() {
   late Directory tempDir;
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('hive_turnos_wiring_test_');
+    tempDir = await Directory.systemTemp.createTemp('hive_wiring_test_');
     PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
   });
 
@@ -36,23 +34,24 @@ void main() {
   });
 
   test(
-    'openHiveDatabase registra adapters 4/5/6 y abre cajas tipadas veterinarios/turnos/lista_espera',
+    'openHiveDatabase registra adapters 6/7 y abre solo las cajas aún vivas',
     () async {
       await openHiveDatabase();
 
-      expect(Hive.isAdapterRegistered(4), isTrue);
-      expect(Hive.isAdapterRegistered(5), isTrue);
       expect(Hive.isAdapterRegistered(6), isTrue);
+      expect(Hive.isAdapterRegistered(7), isFalse);
 
-      expect(
-        Hive.box<VeterinarioCollection>('veterinarios'),
-        isA<Box<VeterinarioCollection>>(),
-      );
-      expect(Hive.box<TurnoCollection>('turnos'), isA<Box<TurnoCollection>>());
       expect(
         Hive.box<ListaEsperaEntryCollection>('lista_espera'),
         isA<Box<ListaEsperaEntryCollection>>(),
       );
+      expect(Hive.isBoxOpen('usuarios'), isFalse);
+      expect(Hive.isBoxOpen('consultas'), isFalse);
+      expect(Hive.box<Map>('recordatorios'), isA<Box<Map>>());
+      expect(Hive.isBoxOpen('mascotas'), isFalse);
+      expect(Hive.isBoxOpen('propietarios'), isFalse);
+      expect(Hive.isBoxOpen('turnos'), isFalse);
+      expect(Hive.isBoxOpen('veterinarios'), isFalse);
     },
   );
 }

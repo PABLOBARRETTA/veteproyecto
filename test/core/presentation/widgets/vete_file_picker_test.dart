@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
@@ -7,6 +9,8 @@ import 'package:veteproyecto/features/consultas/domain/models/attachment_file.da
 /// Valid 1x1 PNG so Image.memory decodes without throwing in tests.
 const _validImageBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+final _validPngBytes = base64Decode(_validImageBase64);
 
 void main() {
   Widget buildWidget({
@@ -41,7 +45,7 @@ void main() {
       // Arrange
       final files = [
         AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -64,7 +68,7 @@ void main() {
       final files = List.generate(
         5,
         (i) => AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test$i.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -91,7 +95,7 @@ void main() {
       final files = List.generate(
         3,
         (i) => AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test$i.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -114,7 +118,7 @@ void main() {
       // Arrange
       final files = [
         AttachmentFile(
-          base64Data: 'JVBERi0xLjQK',
+          url: 'https://example.com/test.pdf',
           filename: 'test.pdf',
           type: AttachmentType.pdf,
           sizeBytes: 1000,
@@ -136,7 +140,7 @@ void main() {
       // Arrange
       final files = [
         AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -157,7 +161,7 @@ void main() {
       // Arrange
       final files = [
         AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -188,7 +192,7 @@ void main() {
       const simpleImage = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
       final files = [
         AttachmentFile(
-          base64Data: simpleImage,
+          bytes: base64Decode(simpleImage),
           filename: 'test.png',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -210,7 +214,7 @@ void main() {
       final files = List.generate(
         3,
         (i) => AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test$i.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,
@@ -237,7 +241,7 @@ void main() {
       // Arrange
       final files = [
         AttachmentFile(
-          base64Data: _validImageBase64,
+          bytes: _validPngBytes,
           filename: 'test.jpg',
           type: AttachmentType.image,
           sizeBytes: 1000,

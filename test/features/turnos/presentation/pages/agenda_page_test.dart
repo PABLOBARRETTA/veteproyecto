@@ -17,6 +17,11 @@ import 'package:veteproyecto/features/turnos/domain/repositories/i_turnos_reposi
 import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/turno_detail_page.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
+
+import '../../../../helpers/sesion_test_helpers.dart';
+import '../../../../helpers/usuarios_test_helpers.dart';
 
 /// Fake en memoria de [ITurnosRepository] (mismo patrón que
 /// `test/features/turnos/presentation/pages/turno_form_page_test.dart`).
@@ -97,15 +102,19 @@ class _FakeListaEsperaRepository implements IListaEsperaRepository {
   Future<void> create(ListaEsperaEntry entry) async {}
 
   @override
+  Future<void> update(ListaEsperaEntry entry) async {}
+
+  @override
   Future<void> marcarPromovida(String id) async => promovidas.add(id);
 
   @override
   Future<void> cancelar(String id) async {}
 }
 
-Veterinario _vet(String id, String nombre) => Veterinario(
+Veterinario _vet(String id, String nombre, {String? usuarioId}) => Veterinario(
       id: id,
       nombre: nombre,
+      usuarioId: usuarioId,
       activo: true,
       fechaAlta: DateTime(2026, 1, 1),
     );
@@ -152,14 +161,21 @@ Widget _buildHarness({
   required IVeterinariosRepository veterinariosRepository,
   IListaEsperaRepository? listaEsperaRepository,
   Map<String, Mascota> mascotas = const {},
+  Usuario? usuario,
+  DateTime? ahora,
 }) {
+  final sesion = usuario == null
+      ? sesionOverridesAdmin()
+      : sesionOverrides(usuario: usuario);
   return ProviderScope(
     overrides: [
+      ...sesion,
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
       listaEsperaRepositoryProvider.overrideWithValue(
           listaEsperaRepository ?? _FakeListaEsperaRepository()),
       mascotaByIdProvider.overrideWith((ref, id) async => mascotas[id]),
+      if (ahora != null) relojProvider.overrideWithValue(() => ahora),
     ],
     child: MaterialApp(
       theme: AppTheme.darkTheme,
@@ -175,6 +191,7 @@ Widget _buildRouterHarness({
 }) {
   return ProviderScope(
     overrides: [
+      ...sesionOverridesAdmin(),
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
       listaEsperaRepositoryProvider
@@ -213,6 +230,7 @@ Widget _buildAgendaDetalleHarness({
 }) {
   return ProviderScope(
     overrides: [
+      ...sesionOverridesAdmin(),
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
       listaEsperaRepositoryProvider
@@ -394,6 +412,41 @@ void main() {
       expect(find.text('Turno Ana'), findsOneWidget);
       expect(find.text('Turno Luis'), findsNothing);
     });
+
+    testWidgets('el veterinario logueado queda filtrado por defecto',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(
+          id: 't1', veterinarioId: 'v1', inicio: hoy, motivo: 'Turno propio');
+      repo.store['t2'] = _turno(
+        id: 't2',
+        veterinarioId: 'v2',
+        inicio: hoy.add(const Duration(hours: 2)),
+        motivo: 'Turno ajeno',
+      );
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository: _FakeVeterinariosRepository([
+          _vet('v1', 'Dra. Ana', usuarioId: 'u-vet'),
+          _vet('v2', 'Dr. Luis'),
+        ]),
+        usuario: buildUsuario(
+          id: 'u-vet',
+          rol: RolUsuario.veterinario,
+        ),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedVeterinarioIdProvider), 'v1');
+      expect(find.text('Turno propio'), findsOneWidget);
+      expect(find.text('Turno ajeno'), findsNothing);
+    });
   });
 
   group('AgendaPage — marcar Ausente genera propuesta (REQ-006 Esc.6.2)', () {
@@ -424,6 +477,7 @@ void main() {
         veterinariosRepository:
             _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
         listaEsperaRepository: listaRepo,
+        ahora: hoy,
       ));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AgendaPage)),
@@ -702,6 +756,82 @@ void main() {
           of: find.byKey(const Key('turno_card_t1')),
           matching: find.text('Pendiente'),
         ),
+        findsNothing,
+      );
+    });
+  });
+
+  group('AgendaPage — Badge de lista de espera', () {
+    ListaEsperaEntry candidata(String id, String motivo, DateTime fecha) =>
+        ListaEsperaEntry(
+          id: id,
+          mascotaId: 'm-$id',
+          veterinarioId: 'v1',
+          motivo: motivo,
+          fechaSolicitud: fecha,
+          estado: ListaEsperaEstado.esperando,
+        );
+
+    testWidgets(
+        'muestra el count correcto y visible cuando hay mascotas esperando',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+      final listaRepo = _FakeListaEsperaRepository([
+        candidata('e1', 'Vacuna', DateTime(2026, 10, 5, 9, 0)),
+        candidata('e2', 'Control', DateTime(2026, 10, 5, 10, 0)),
+      ]);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        listaEsperaRepository: listaRepo,
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      final badgeFinder = find.byKey(const Key('badge_lista_espera'));
+      expect(badgeFinder, findsOneWidget);
+      final badge = tester.widget<Badge>(badgeFinder);
+      expect(badge.isLabelVisible, isTrue);
+      expect(badge.label, isA<Text>());
+      expect((badge.label! as Text).data, '2');
+      expect(
+        find.descendant(of: badgeFinder, matching: find.text('2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'no se muestra visible cuando no hay mascotas esperando (contador 0)',
+        (tester) async {
+      _ampliarViewport(tester);
+      final repo = _FakeTurnosRepository();
+      repo.store['t1'] = _turno(id: 't1', veterinarioId: 'v1', inicio: hoy);
+
+      await tester.pumpWidget(_buildHarness(
+        turnosRepository: repo,
+        veterinariosRepository:
+            _FakeVeterinariosRepository([_vet('v1', 'Dra. Ana')]),
+        listaEsperaRepository: _FakeListaEsperaRepository(),
+      ));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      final badgeFinder = find.byKey(const Key('badge_lista_espera'));
+      expect(badgeFinder, findsOneWidget);
+      final badge = tester.widget<Badge>(badgeFinder);
+      expect(badge.isLabelVisible, isFalse);
+      expect(
+        find.descendant(of: badgeFinder, matching: find.text('0')),
         findsNothing,
       );
     });

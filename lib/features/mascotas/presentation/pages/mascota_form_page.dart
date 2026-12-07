@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import 'package:veteproyecto/core/errors/error_formatter.dart';
+import 'package:veteproyecto/core/providers/storage_provider.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_spacing.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_image_picker.dart';
@@ -34,7 +38,9 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
   Sexo _sexo = Sexo.macho;
   Propietario? _propietarioSeleccionado;
   DateTime? _fechaNacimiento;
-  String? _fotoBase64;
+  String? _fotoUrl;
+  Uint8List? _fotoBytes;
+  bool _fotoChanged = false;
   bool _guardando = false;
 
   Mascota? _mascotaOriginal;
@@ -96,14 +102,14 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
         _especie = mascota.especie;
         _sexo = mascota.sexo;
         _fechaNacimiento = mascota.fechaNacimiento;
-        _fotoBase64 = mascota.foto;
+        _fotoUrl = mascota.foto;
         _propietarioSeleccionado = propietario;
         _cargandoMascota = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorCarga = 'Error al cargar la mascota: $e';
+        _errorCarga = ErrorFormatter.toUserMessage(e);
         _cargandoMascota = false;
       });
     }
@@ -149,6 +155,29 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
     setState(() => _guardando = true);
 
     final raza = _razaController.text.trim();
+    final mascotaId = _mascotaOriginal?.id ?? const Uuid().v4();
+
+    String? foto;
+    if (_fotoChanged) {
+      if (_fotoBytes != null) {
+        try {
+          foto = await ref.read(supabaseStorageServiceProvider).subirFotoMascota(
+                mascotaId: mascotaId,
+                bytes: _fotoBytes!,
+              );
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(ErrorFormatter.toUserMessage(e))),
+            );
+          }
+          if (mounted) setState(() => _guardando = false);
+          return;
+        }
+      }
+    } else {
+      foto = _mascotaOriginal?.foto;
+    }
 
     try {
       if (_isEdit) {
@@ -162,7 +191,7 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
           raza: raza.isEmpty ? null : raza,
           peso: double.tryParse(_pesoController.text),
           fechaNacimiento: _fechaNacimiento,
-          foto: _fotoBase64,
+          foto: foto,
           estado: original.estado,
           fechaAlta: original.fechaAlta,
           fechaBaja: original.fechaBaja,
@@ -185,7 +214,7 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
         }
       } else {
         final mascota = Mascota(
-          id: Uuid().v4(),
+          id: mascotaId,
           nombre: _nombreController.text.trim(),
           especie: _especie,
           sexo: _sexo,
@@ -193,7 +222,7 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
           raza: raza.isEmpty ? null : raza,
           peso: double.tryParse(_pesoController.text),
           fechaNacimiento: _fechaNacimiento,
-          foto: _fotoBase64,
+          foto: foto,
           fechaAlta: DateTime.now(),
         );
 
@@ -225,7 +254,7 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al guardar la mascota: $e'),
+            content: Text(ErrorFormatter.toUserMessage(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -378,15 +407,18 @@ class _MascotaFormPageState extends ConsumerState<MascotaFormPage> {
               ),
               SizedBox(height: VeteSpacing.md),
               VeteImagePicker(
-                onImageSelected: (base64) {
-                  setState(() => _fotoBase64 = base64);
+                onImageSelected: (bytes) {
+                  setState(() {
+                    _fotoBytes = bytes;
+                    _fotoChanged = true;
+                  });
                 },
-                initialImage: _fotoBase64,
+                initialImage: _fotoUrl,
               ),
               const SizedBox(height: 16),
               propietariosAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('Error al cargar clientes: $e'),
+                error: (e, _) => Text(ErrorFormatter.toUserMessage(e)),
                 data: (propietarios) => DropdownButtonFormField<Propietario>(
                   initialValue: _propietarioSeleccionado,
                   decoration: const InputDecoration(

@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "proyectoVete (Chrome)",
+            "request": "launch",
+            "type": "dart",
+            "args": [
+                "-d",
+                "chrome",
+                "--dart-define=SUPABASE_URL=https://bbzgdxdykhqxdkwyhwgx.supabase.co",
+                "--dart-define=SUPABASE_ANON_KEY=sb_publishable_NsRNIygDT2baaWhZ3xV2NQ_85JwOXAb"
+            ]
+        }
+    ]
+}

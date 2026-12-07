@@ -14,7 +14,7 @@ void main() {
 
     test('should add adjunto and increment count', () {
       final adjunto = AttachmentFile(
-        base64Data: 'base64data',
+        url: 'https://example.com/adjunto.png',
         filename: 'test.jpg',
         type: AttachmentType.image,
         sizeBytes: 1024,
@@ -29,7 +29,7 @@ void main() {
 
     test('should remove adjunto and decrement count', () {
       final adjunto = AttachmentFile(
-        base64Data: 'base64data',
+        url: 'https://example.com/adjunto.png',
         filename: 'test.jpg',
         type: AttachmentType.image,
         sizeBytes: 1024,

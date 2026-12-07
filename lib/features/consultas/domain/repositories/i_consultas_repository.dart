@@ -24,6 +24,14 @@ abstract class IConsultasRepository {
   /// Only returns active consultas (activa==true)
   Future<List<Consulta>> getByMascotaId(String mascotaId);
   
+  Future<List<Consulta>> getAllActivas();
+
+  /// Get all active consultas with `inicio <= fechaConsulta < fin`
+  /// 
+  /// Results sorted by fechaConsulta ASC (oldest first)
+  /// Only returns active consultas (activa==true)
+  Future<List<Consulta>> getByRangoFecha(DateTime inicio, DateTime fin);
+  
   /// Update existing consulta
   /// 
   /// Throws [Exception] if mascotaId does not exist (FK validation if changed)

@@ -12,8 +12,11 @@ class RescheduleTurnoUseCase {
   const RescheduleTurnoUseCase(this._turnosRepository, this._validateOverlap);
 
   /// Cambia `fechaHoraInicio`/`fechaHoraFin` de [turnoId], validando
-  /// solapamiento contra los DEMÁS turnos activos del mismo veterinario
+  /// solapamiento contra los DEMÁS turnos activos del veterinario
   /// (el propio turno se excluye de la comparación — REQ-002 Esc.2.3).
+  ///
+  /// Opcionalmente permite editar [mascotaId], [veterinarioId], [motivo] y
+  /// [observaciones]; los parámetros nulos conservan el valor actual.
   ///
   /// Lanza [TurnoNotFoundException] si [turnoId] no existe.
   /// Lanza [InvalidTurnoTransitionException] si el turno está en un estado
@@ -24,6 +27,10 @@ class RescheduleTurnoUseCase {
     required String turnoId,
     required DateTime nuevaFechaHoraInicio,
     required DateTime nuevaFechaHoraFin,
+    String? mascotaId,
+    String? veterinarioId,
+    String? motivo,
+    String? observaciones,
   }) async {
     final turno = await _turnosRepository.getById(turnoId);
     if (turno == null) {
@@ -38,15 +45,20 @@ class RescheduleTurnoUseCase {
     final propuesto = turno.copyWith(
       fechaHoraInicio: nuevaFechaHoraInicio,
       fechaHoraFin: nuevaFechaHoraFin,
+      mascotaId: mascotaId,
+      veterinarioId: veterinarioId,
+      motivo: motivo,
+      observaciones: observaciones,
     );
 
-    final existentes = (await _turnosRepository.getTurnosByVeterinario(turno.veterinarioId))
-        .where((t) => t.id != turno.id && t.estado != TurnoEstado.cancelado)
-        .toList();
+    final existentes =
+        (await _turnosRepository.getTurnosByVeterinario(propuesto.veterinarioId))
+            .where((t) => t.id != turno.id && t.estado != TurnoEstado.cancelado)
+            .toList();
 
     if (_validateOverlap(propuesto, existentes)) {
       throw TurnoOverlapException(
-        'La reprogramación se solapa con otro turno activo del veterinario "${turno.veterinarioId}"',
+        'La reprogramación se solapa con otro turno activo del veterinario "${propuesto.veterinarioId}"',
       );
     }
 

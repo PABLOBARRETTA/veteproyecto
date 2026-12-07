@@ -1,51 +1,56 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:hive/hive.dart';
 import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
+import 'package:veteproyecto/core/providers/storage_provider.dart';
 import 'package:veteproyecto/core/services/pdf_validation_service.dart';
+import 'package:veteproyecto/core/services/storage_monitor.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
-import 'package:veteproyecto/features/consultas/data/models/consulta_collection.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
-import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
-import 'package:veteproyecto/features/mascotas/data/models/mascotas_table.dart';
+
+import '../../../helpers/storage_test_helpers.dart';
+import '../../../helpers/supabase_test_helpers.dart';
 
 const _mascotaId = 'mascota-integration-1';
 
-Future<void> _seedMascota(Box mascotasBox, {String? foto}) async {
-  final mascota = MascotaCollection(
-    id: _mascotaId,
-    nombre: 'Firulais',
-    propietarioId: 'prop-1',
-    sexo: Sexo.macho,
-    especie: Especie.perro,
-    foto: foto,
-  );
-  await mascotasBox.put(_mascotaId, mascota.toMap());
-}
-
-Future<void> _seedConsulta(Box<Map> consultasBox, Consulta consulta) async {
-  await consultasBox.put(
-    consulta.id,
-    ConsultaCollection.fromEntity(consulta).toMap(),
-  );
+/// Siembra una fila de 'historias_clinicas' en el backend simulado (ver
+/// [FakePostgrestBackend]) con el mismo formato (snake_case) que produce el
+/// repositorio real, para poder editarla/eliminarla en los tests.
+void _seedConsultaRow(FakePostgrestBackend backend, Consulta consulta) {
+  backend.rows.add({
+    'id': consulta.id,
+    'mascota_id': consulta.mascotaId,
+    'motivo_consulta': consulta.motivo,
+    'diagnostico': consulta.diagnostico,
+    'tratamiento': consulta.tratamiento,
+    'observaciones': consulta.observaciones,
+    'veterinario_id': consulta.veterinario,
+    'estado': consulta.estado.name,
+    'activa': consulta.activa,
+    'fecha_alta': consulta.fechaAlta.toIso8601String(),
+    'adjuntos': consulta.adjuntos,
+    'fecha_atencion': consulta.fechaConsulta.toIso8601String(),
+    'sintomas': consulta.sintomas,
+    'proxima_cita': consulta.proximaCita?.toIso8601String(),
+    'tipo_evento': consulta.tipoEvento.name,
+  });
 }
 
 /// Scrolls the button into view, then taps it.
 ///
-/// The tap + settle is wrapped in [WidgetTester.runAsync] because
-/// `_guardar()` performs real (unmocked) Hive I/O via the real
-/// `consultasRepositoryProvider`/`storageMonitorProvider`; without
-/// `runAsync`, that real I/O never resolves inside the fake-async test
-/// zone and `pumpAndSettle` hangs indefinitely.
+/// El tap + settle se envuelve en [WidgetTester.runAsync] porque `_guardar()`
+/// dispara llamadas HTTP (simuladas por [FakePostgrestBackend], sin red
+/// real) a través del `consultasRepositoryProvider`/`storageMonitorProvider`
+/// reales; sin `runAsync` esas operaciones async no se resuelven dentro de
+/// la fake-async test zone y `pumpAndSettle` queda colgado.
 Future<void> _tapGuardar(WidgetTester tester) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -63,44 +68,27 @@ Future<void> _tapGuardar(WidgetTester tester) async {
 }
 
 void main() {
-  late Directory tempDir;
-  late Box<Map> consultasBox;
-  late Box mascotasBox;
+  late FakePostgrestBackend backend;
 
-  setUpAll(() async {
-    // Deshabilitar descarga de fuentes en tests (evita hangs por red).
+  setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
-    tempDir =
-        await Directory.systemTemp.createTemp('hive_integration_test_');
-    Hive.init(tempDir.path);
-    Hive.registerAdapter(ConsultaCollectionAdapter());
+    backend = FakePostgrestBackend('historias_clinicas');
+    backend.rowsFor('mascotas').add({'id': _mascotaId});
   });
 
-  setUp(() async {
-    consultasBox = await Hive.openBox<Map>('consultas');
-    mascotasBox = await Hive.openBox('mascotas');
-    await _seedMascota(mascotasBox);
-  });
-
-  tearDown(() async {
-    await consultasBox.clear();
-    await consultasBox.close();
-    await mascotasBox.clear();
-    await mascotasBox.close();
-  });
-
-  tearDownAll(() async {
-    await Hive.close();
-    await Future.delayed(const Duration(milliseconds: 100));
-    try {
-      await tempDir.delete(recursive: true);
-    } catch (e) {
-      // Windows a veces no libera el handle a tiempo; no debe fallar el test por esto
-      debugPrint('Warning: no se pudo borrar tempDir (no crítico): $e');
-    }
-  });
-
-  Widget wrapForm({Consulta? existing}) => ProviderScope(
+  Widget wrapForm({
+    Consulta? existing,
+    StorageMonitor? storageMonitor,
+  }) =>
+      ProviderScope(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(backend.client),
+          supabaseStorageServiceProvider.overrideWithValue(
+            FakeStorageService(backend.client),
+          ),
+          if (storageMonitor != null)
+            storageMonitorProvider.overrideWithValue(storageMonitor),
+        ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
           home: ConsultaFormPage(
@@ -111,6 +99,9 @@ void main() {
       );
 
   Widget wrapTimeline() => ProviderScope(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(backend.client),
+        ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
           home: HistoriaClinicaPage(mascotaId: _mascotaId),
@@ -129,12 +120,22 @@ void main() {
       await tester.enterText(
           find.byKey(const Key('field_veterinario')), 'Dr. García');
       await _tapGuardar(tester);
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-      final persisted = consultasBox.values
-          .map((m) => ConsultaCollection.fromMap(Map<String, dynamic>.from(m)))
-          .where((c) => c.mascotaId == _mascotaId && c.motivo == 'Control anual')
+      final persisted = backend.rows
+          .where((r) =>
+              r['mascota_id'] == _mascotaId &&
+              r['motivo_consulta'] == 'Control anual')
           .toList();
       expect(persisted, hasLength(1));
+
+      // Fuerza un desmontaje completo antes de montar HistoriaClinicaPage:
+      // reusar el elemento del Navigator de wrapForm() (cuyo único route ya
+      // se hizo pop() en _guardar()) dispara un assert interno de Flutter
+      // ('_history.isNotEmpty') si se reconstruye en vez de recrearse.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
 
       await tester.pumpWidget(wrapTimeline());
       await tester.pumpAndSettle();
@@ -154,7 +155,7 @@ void main() {
         activa: true,
         fechaAlta: DateTime(2026, 1, 1),
       );
-      await tester.runAsync(() => _seedConsulta(consultasBox, existing));
+      _seedConsultaRow(backend, existing);
 
       await tester.pumpWidget(wrapForm(existing: existing));
       await tester.pumpAndSettle();
@@ -163,11 +164,8 @@ void main() {
           find.byKey(const Key('field_motivo')), 'Motivo actualizado');
       await _tapGuardar(tester);
 
-      final map = consultasBox.get('c-edit-1');
-      expect(map, isNotNull);
-      final updated =
-          ConsultaCollection.fromMap(Map<String, dynamic>.from(map!));
-      expect(updated.motivo, 'Motivo actualizado');
+      final updated = backend.rows.firstWhere((r) => r['id'] == 'c-edit-1');
+      expect(updated['motivo_consulta'], 'Motivo actualizado');
     });
 
     testWidgets(
@@ -185,7 +183,7 @@ void main() {
         activa: true,
         fechaAlta: DateTime(2026, 1, 1),
       );
-      await tester.runAsync(() => _seedConsulta(consultasBox, existing));
+      _seedConsultaRow(backend, existing);
 
       await tester.pumpWidget(wrapForm(existing: existing));
       await tester.pumpAndSettle();
@@ -198,12 +196,10 @@ void main() {
           find.byKey(const Key('field_observaciones')), 'Observación nueva');
       await _tapGuardar(tester);
 
-      final map = consultasBox.get('c-finalizada-1');
-      expect(map, isNotNull);
       final updated =
-          ConsultaCollection.fromMap(Map<String, dynamic>.from(map!));
-      expect(updated.diagnostico, 'Diagnóstico original');
-      expect(updated.observaciones, 'Observación nueva');
+          backend.rows.firstWhere((r) => r['id'] == 'c-finalizada-1');
+      expect(updated['diagnostico'], 'Diagnóstico original');
+      expect(updated['observaciones'], 'Observación nueva');
     });
 
     testWidgets(
@@ -220,19 +216,18 @@ void main() {
         activa: true,
         fechaAlta: DateTime(2026, 1, 1),
       );
-      await tester.runAsync(() => _seedConsulta(consultasBox, existing));
+      _seedConsultaRow(backend, existing);
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [supabaseClientProvider.overrideWithValue(backend.client)],
+      );
       addTearDown(container.dispose);
       await tester.runAsync(
           () => container.read(consultasRepositoryProvider).delete('c-delete-1'));
 
-      final map = consultasBox.get('c-delete-1');
-      expect(map, isNotNull);
-      final updated =
-          ConsultaCollection.fromMap(Map<String, dynamic>.from(map!));
-      expect(updated.activa, isFalse);
-      expect(updated.fechaBaja, isNotNull);
+      final updated = backend.rows.firstWhere((r) => r['id'] == 'c-delete-1');
+      expect(updated['activa'], isFalse);
+      expect(updated['fecha_baja'], isNotNull);
 
       await tester.pumpWidget(wrapTimeline());
       await tester.pumpAndSettle();
@@ -242,6 +237,9 @@ void main() {
     testWidgets(
         'should reject creating consulta for nonexistent mascotaId and '
         'never persist it', (tester) async {
+      // La validación de existencia se hace contra Hive (mascotasRepository),
+      // y este ID no fue sembrado en el box de mascotas.
+
       final consulta = Consulta(
         id: 'c-invalid-mascota-1',
         mascotaId: 'mascota-does-not-exist',
@@ -254,7 +252,9 @@ void main() {
         fechaAlta: DateTime(2026, 1, 1),
       );
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [supabaseClientProvider.overrideWithValue(backend.client)],
+      );
       addTearDown(container.dispose);
 
       await expectLater(
@@ -262,7 +262,8 @@ void main() {
         throwsA(isA<Exception>()),
       );
 
-      expect(consultasBox.get('c-invalid-mascota-1'), isNull);
+      expect(backend.rows.where((r) => r['id'] == 'c-invalid-mascota-1'),
+          isEmpty);
     });
   });
 
@@ -280,7 +281,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final oversizedPdf = AttachmentFile(
-        base64Data: 'JVBERi0xLjQK',
+        bytes: Uint8List.fromList([0x25, 0x50, 0x44, 0x46]),
         filename: 'informe.pdf',
         type: AttachmentType.pdf,
         sizeBytes: (2 * 1024 * 1024) + 1,
@@ -299,20 +300,20 @@ void main() {
         findsOneWidget,
       );
 
-      final persisted = consultasBox.values
-          .map((m) => ConsultaCollection.fromMap(Map<String, dynamic>.from(m)))
-          .where((c) => c.motivo == 'Consulta con PDF grande')
+      final persisted = backend.rows
+          .where((r) => r['motivo_consulta'] == 'Consulta con PDF grande')
           .toList();
       expect(persisted, isEmpty);
     });
 
     testWidgets(
-        'should block save and show error when aggregate storage would '
-        'exceed 40MB', (tester) async {
-      final bigFoto = 'x' * (39 * 1024 * 1024);
-      await tester.runAsync(() => _seedMascota(mascotasBox, foto: bigFoto));
-
-      await tester.pumpWidget(wrapForm());
+        'should not show storage warnings or block save with a near-full '
+        '40MB budget', (tester) async {
+      await tester.pumpWidget(wrapForm(
+        storageMonitor: StorageMonitor(
+          readCurrentSize: () async => 39 * 1024 * 1024,
+        ),
+      ));
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -322,7 +323,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final image = AttachmentFile(
-        base64Data: 'iVBORw0KGgo=',
+        bytes: Uint8List.fromList([0x89, 0x50, 0x4e, 0x47]),
         filename: 'foto.jpg',
         type: AttachmentType.image,
         sizeBytes: 2 * 1024 * 1024,
@@ -334,16 +335,16 @@ void main() {
       filePickerWidget.onFilesChanged([image]);
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const Key('storage_error_banner')), findsNothing);
+      expect(find.byKey(const Key('storage_warning_banner')), findsNothing);
+
       await _tapGuardar(tester);
 
-      final bannerFound =
-          find.byKey(const Key('storage_error_banner')).evaluate().isNotEmpty;
-      final persisted = consultasBox.values
-          .map((m) => ConsultaCollection.fromMap(Map<String, dynamic>.from(m)))
-          .where((c) => c.motivo == 'Consulta con storage lleno')
+      final persisted = backend.rows
+          .where((r) => r['motivo_consulta'] == 'Consulta con storage lleno')
           .toList();
 
-      expect(bannerFound || persisted.isEmpty, isTrue);
+      expect(persisted, hasLength(1));
     });
 
     testWidgets(
@@ -359,7 +360,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final pdf = AttachmentFile(
-        base64Data: 'JVBERi0xLjQK',
+        bytes: Uint8List.fromList([0x25, 0x50, 0x44, 0x46]),
         filename: 'informe.pdf',
         type: AttachmentType.pdf,
         sizeBytes: 2 * 1024 * 1024,
@@ -373,20 +374,19 @@ void main() {
 
       await _tapGuardar(tester);
 
-      final persisted = consultasBox.values
-          .map((m) => ConsultaCollection.fromMap(Map<String, dynamic>.from(m)))
-          .where((c) => c.motivo == 'Consulta con PDF válido')
+      final persisted = backend.rows
+          .where((r) => r['motivo_consulta'] == 'Consulta con PDF válido')
           .toList();
       expect(persisted, hasLength(1));
     });
   });
 
-  group('Corrupt Base64 robustness', () {
+  group('Corrupt attachment robustness', () {
     testWidgets(
         'should show broken-image fallback instead of crashing on corrupt '
-        'base64 image', (tester) async {
+        'attachment', (tester) async {
       final corruptFile = AttachmentFile(
-        base64Data: 'this-is-not-valid-base64!!!',
+        url: '',
         filename: 'foto_corrupta.jpg',
         type: AttachmentType.image,
         sizeBytes: 100,
