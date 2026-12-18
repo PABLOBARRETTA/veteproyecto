@@ -5,6 +5,8 @@ import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
+import 'package:veteproyecto/features/cobros/presentation/pages/cobro_page.dart';
+import 'package:veteproyecto/features/cobros/presentation/utils/conceptos_cobro.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
@@ -105,6 +107,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
   bool get _puedeRecordar =>
       turno.estado == TurnoEstado.pendiente ||
       turno.estado == TurnoEstado.confirmado;
+  bool get _puedeGenerarCobro => turno.estado == TurnoEstado.atendido;
 
   void _mostrarMensaje(BuildContext context, String mensaje) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -125,7 +128,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     }
   }
 
-    Future<void> _cancelar(BuildContext context, WidgetRef ref) async {
+  Future<void> _cancelar(BuildContext context, WidgetRef ref) async {
     try {
       await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
       ref.invalidate(promocionesDisponiblesProvider);
@@ -181,7 +184,10 @@ class _TurnoDetalleContenido extends ConsumerWidget {
       );
 
       if (abrirConsulta == true && context.mounted) {
-        context.push('/consultas/nueva', extra: turno.mascotaId);
+        context.push(
+          '/consultas/nueva?turnoId=${turno.id}',
+          extra: turno.mascotaId,
+        );
       }
     } catch (e) {
       if (!context.mounted) return;
@@ -227,6 +233,20 @@ class _TurnoDetalleContenido extends ConsumerWidget {
       if (!context.mounted) return;
       _mostrarMensaje(context, 'No se pudo recordar el turno: $e');
     }
+  }
+
+  void _generarCobro(BuildContext context, String? propietarioId) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CobroPage(
+          mascotaId: turno.mascotaId,
+          turnoId: turno.id,
+          propietarioId: propietarioId,
+          titulo: 'Cobro de turno',
+          conceptosIniciales: conceptosDesdeTurno(turno),
+        ),
+      ),
+    );
   }
 
   @override
@@ -340,6 +360,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
           ref,
           alertaRecordatorio: alertaRecordatorio,
           telefonoValido: telefonoValido,
+          propietarioId: propietario?.id,
         ),
       ],
     );
@@ -350,6 +371,7 @@ class _TurnoDetalleContenido extends ConsumerWidget {
     WidgetRef ref, {
     required Alerta? alertaRecordatorio,
     required bool telefonoValido,
+    required String? propietarioId,
   }) {
     final acciones = <Widget>[
       if (_puedeRecordar)
@@ -395,6 +417,13 @@ class _TurnoDetalleContenido extends ConsumerWidget {
           onPressed: () => _reprogramar(context, ref),
           icon: const Icon(Icons.edit_calendar),
           label: const Text('Reprogramar'),
+        ),
+      if (_puedeGenerarCobro)
+        FilledButton.icon(
+          key: const Key('btn_generar_cobro'),
+          onPressed: () => _generarCobro(context, propietarioId),
+          icon: const Icon(Icons.payments_outlined),
+          label: const Text('Generar cobro'),
         ),
     ];
 

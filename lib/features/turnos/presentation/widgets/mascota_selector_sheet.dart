@@ -27,9 +27,18 @@ class _MascotaSelectorSheetState extends State<MascotaSelectorSheet> {
   List<Mascota> get _filtradas {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return widget.mascotas;
-    return widget.mascotas
-        .where((m) => m.nombre.toLowerCase().contains(query))
-        .toList();
+    return widget.mascotas.where((m) {
+      final propietario = m.propietarioDescripcion?.toLowerCase() ?? '';
+      return m.nombre.toLowerCase().contains(query) ||
+          propietario.contains(query);
+    }).toList();
+  }
+
+  String _tituloOpcion(Mascota m) {
+    final propietario = m.propietarioDescripcion;
+    return propietario == null
+        ? m.nombre
+        : '${m.nombre} — Dueño: $propietario';
   }
 
   @override
@@ -68,7 +77,7 @@ class _MascotaSelectorSheetState extends State<MascotaSelectorSheet> {
                         .map((m) => ListTile(
                               key: Key('mascota_option_${m.id}'),
                               leading: const Icon(Icons.pets),
-                              title: Text(m.nombre),
+                              title: Text(_tituloOpcion(m)),
                               subtitle: Text(m.especie.displayName),
                               onTap: () => Navigator.of(context).pop(m),
                             ))

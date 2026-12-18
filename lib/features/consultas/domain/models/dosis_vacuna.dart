@@ -6,6 +6,9 @@ class DosisVacuna {
   /// Nombre visible de la vacuna (`nombreVacuna ?? motivo`, sin espacios extremos)
   final String nombre;
 
+  /// Identidad normalizada usada para agrupar y deduplicar
+  final String clave;
+
   /// Fecha en que se aplicó la dosis
   final DateTime fechaAplicacion;
 
@@ -20,6 +23,7 @@ class DosisVacuna {
 
   const DosisVacuna({
     required this.nombre,
+    required this.clave,
     required this.fechaAplicacion,
     required this.proximaDosis,
     required this.estado,

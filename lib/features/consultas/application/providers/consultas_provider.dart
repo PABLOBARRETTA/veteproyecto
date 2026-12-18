@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/core/services/storage_monitor.dart';
-import 'package:veteproyecto/features/consultas/application/state/consulta_form_notifier.dart';
+import 'package:veteproyecto/features/configuracion/application/providers/clinica_config_provider.dart';
+import 'package:veteproyecto/features/configuracion/domain/entities/clinica_config.dart';
 import 'package:veteproyecto/features/consultas/application/state/historia_clinica_notifier.dart';
 import 'package:veteproyecto/features/consultas/application/state/vacunacion_notifier.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
@@ -10,6 +11,7 @@ import 'package:veteproyecto/features/consultas/domain/repositories/i_consultas_
 import 'package:veteproyecto/features/consultas/infrastructure/repositories/consultas_repository_impl.dart';
 import 'package:veteproyecto/features/consultas/presentation/services/historia_clinica_pdf_service.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 
 /// Se re-exporta para no romper los tests y páginas que importaban el provider
 /// desde este archivo antes de moverlo a `core/providers`.
@@ -50,10 +52,18 @@ final consultaDetailProvider =
   },
 );
 
-final consultaFormProvider = StateNotifierProvider.autoDispose
-    .family<ConsultaFormNotifier, ConsultaFormState, String>(
-  (ref, mascotaId) => ConsultaFormNotifier(mascotaId: mascotaId),
-);
+/// Índice id → nombre de los usuarios cargados, usado para traducir el
+/// `veterinarioId` de una consulta a un nombre legible en UI y PDF.
+final nombresVeterinariosProvider = Provider<Map<String, String>>((ref) {
+  final usuarios = ref.watch(usuariosListProvider(null)).valueOrNull;
+  if (usuarios == null) return const <String, String>{};
+
+  return {
+    for (final usuario in usuarios)
+      if (usuario.nombre.trim().isNotEmpty)
+        usuario.id: usuario.nombre.trim(),
+  };
+});
 
 /// Historia clínica por mascota: paginación + filtros del timeline
 /// (REQ-023/024). La página sincroniza los datos observando
@@ -85,6 +95,13 @@ final vacunacionProvider = StateNotifierProvider.autoDispose
 );
 
 /// Exportación de la historia clínica a PDF (REQ-025). Injectable para tests.
+///
+/// La cabecera del documento usa la configuración real de la clínica; si aún
+/// no cargó se cae a los valores por defecto.
 final historiaClinicaPdfServiceProvider = Provider<HistoriaClinicaPdfService>(
-  (ref) => HistoriaClinicaPdfService(),
+  (ref) {
+    final config = ref.watch(clinicaConfigProvider).valueOrNull ??
+        ClinicaConfig.porDefecto;
+    return HistoriaClinicaPdfService(clinicaConfig: config);
+  },
 );

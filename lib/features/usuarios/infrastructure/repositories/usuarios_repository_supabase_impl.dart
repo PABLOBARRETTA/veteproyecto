@@ -8,6 +8,7 @@ import 'package:veteproyecto/features/usuarios/infrastructure/datasources/auth_s
 /// Repositorio de usuarios sobre Supabase (`public.usuarios` + Supabase Auth).
 class UsuariosRepositorySupabaseImpl implements IUsuariosRepository {
   static const String tabla = 'usuarios';
+  static const String tablaVeterinarios = 'veterinarios';
 
   final SupabaseClient _supabase;
   final AuthSupabaseDataSource _auth;
@@ -147,10 +148,50 @@ class UsuariosRepositorySupabaseImpl implements IUsuariosRepository {
 
   @override
   Future<void> darDeBaja(String id) async {
+    final now = DateTime.now().toIso8601String();
     await _supabase.from(tabla).update({
       'activo': false,
-      'fecha_baja': DateTime.now().toIso8601String(),
+      'fecha_baja': now,
     }).eq('id', id);
+
+    await _supabase.from(tablaVeterinarios).update({
+      'activo': false,
+      'fecha_baja': now,
+    }).eq('usuario_id', id);
+  }
+
+  @override
+  Future<void> aprovisionarPerfilVeterinario({
+    required String usuarioId,
+    required String nombre,
+    required String email,
+    required bool activo,
+  }) async {
+    final existentes = await _supabase
+        .from(tablaVeterinarios)
+        .select('id')
+        .eq('usuario_id', usuarioId);
+    final filas = existentes as List;
+    final fechaBaja = activo ? null : DateTime.now().toIso8601String();
+
+    if (filas.isEmpty) {
+      await _supabase.from(tablaVeterinarios).insert({
+        'nombre': nombre.trim(),
+        'email': email.trim().toLowerCase(),
+        'usuario_id': usuarioId,
+        'activo': activo,
+        'fecha_baja': fechaBaja,
+      });
+      return;
+    }
+
+    final perfilId = (filas.first as Map)['id'] as String;
+    await _supabase.from(tablaVeterinarios).update({
+      'nombre': nombre.trim(),
+      'email': email.trim().toLowerCase(),
+      'activo': activo,
+      'fecha_baja': fechaBaja,
+    }).eq('id', perfilId);
   }
 
   @override

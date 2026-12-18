@@ -41,4 +41,5 @@ enum Permiso {
   inventarioDarDeBaja,
   inventarioVerCostos,
   ventasCrear,
+  configuracionGestionar,
 }

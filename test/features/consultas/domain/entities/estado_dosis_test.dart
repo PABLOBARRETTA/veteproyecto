@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
+import 'package:veteproyecto/features/consultas/presentation/extensions/estado_dosis_x.dart';
 
 void main() {
   group('EstadoDosis', () {

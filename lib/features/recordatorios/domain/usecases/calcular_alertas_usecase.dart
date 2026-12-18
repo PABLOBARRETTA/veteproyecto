@@ -1,7 +1,10 @@
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
-import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
+import 'package:veteproyecto/features/consultas/domain/models/dosis_desparasitacion.dart';
+import 'package:veteproyecto/features/consultas/domain/models/dosis_vacuna.dart';
+import 'package:veteproyecto/features/consultas/domain/usecases/construir_carnet_desparasitacion_usecase.dart';
+import 'package:veteproyecto/features/consultas/domain/usecases/construir_carnet_vacunacion_usecase.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
@@ -10,33 +13,17 @@ import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 
-class _VencimientoSanitario {
-  final TipoAlerta tipo;
-  final String mascotaId;
-  final DateTime fecha;
-
-  /// Nombre visible de la vacuna (solo para vacunación).
-  final String? vacunaNombre;
-
-  /// Identidad normalizada de la vacuna, usada para agrupar y deduplicar.
-  final String? vacunaClave;
-
-  const _VencimientoSanitario(
-    this.tipo,
-    this.mascotaId,
-    this.fecha, {
-    this.vacunaNombre,
-    this.vacunaClave,
-  });
-}
-
 class CalcularAlertasUseCase {
   const CalcularAlertasUseCase({
-    CalcularEstadoDosisUseCase calcularEstado =
-        const CalcularEstadoDosisUseCase(),
-  }) : _calcularEstado = calcularEstado;
+    ConstruirCarnetVacunacionUseCase construirCarnetVacunacion =
+        const ConstruirCarnetVacunacionUseCase(),
+    ConstruirCarnetDesparasitacionUseCase construirCarnetDesparasitacion =
+        const ConstruirCarnetDesparasitacionUseCase(),
+  })  : _construirCarnetVacunacion = construirCarnetVacunacion,
+        _construirCarnetDesparasitacion = construirCarnetDesparasitacion;
 
-  final CalcularEstadoDosisUseCase _calcularEstado;
+  final ConstruirCarnetVacunacionUseCase _construirCarnetVacunacion;
+  final ConstruirCarnetDesparasitacionUseCase _construirCarnetDesparasitacion;
 
   List<Alerta> call({
     required List<Turno> turnos,
@@ -129,118 +116,134 @@ class CalcularAlertasUseCase {
     required Set<String> clavesEnviadas,
     required DateTime now,
   }) {
-    final limite = now.add(Duration(days: config.anticipacionSanitariasDias));
-    final vigentes = <String, _VencimientoSanitario>{};
+    final consultasPorMascota = <String, List<Consulta>>{};
 
     for (final consulta in consultas) {
       if (!consulta.activa) continue;
-
-      final DateTime? fecha;
-      final TipoAlerta tipo;
-
-      if (consulta.tipoEvento == TipoEvento.vacunacion) {
-        fecha = consulta.fechaVencimientoVacuna;
-        tipo = TipoAlerta.vacunacion;
-      } else if (consulta.tipoEvento == TipoEvento.desparasitacion) {
-        fecha = consulta.fechaVencimientoDesparasitacion;
-        tipo = TipoAlerta.desparasitacion;
-      } else {
+      if (consulta.tipoEvento != TipoEvento.vacunacion &&
+          consulta.tipoEvento != TipoEvento.desparasitacion) {
         continue;
       }
-
-      if (fecha == null) continue;
-
-      // REQ-043: las vacunas se agrupan por mascota + vacuna; el resto de los
-      // vencimientos sanitarios sigue agrupándose solo por mascota.
-      final vacunaNombre =
-          tipo == TipoAlerta.vacunacion ? _nombreVacuna(consulta) : null;
-      final vacunaClave = vacunaNombre?.toLowerCase();
-
-      final key = vacunaClave == null
-          ? '${tipo.name}:${consulta.mascotaId}'
-          : '${tipo.name}:${consulta.mascotaId}:$vacunaClave';
-      final actual = vigentes[key];
-      if (actual == null || fecha.isAfter(actual.fecha)) {
-        vigentes[key] = _VencimientoSanitario(
-          tipo,
-          consulta.mascotaId,
-          fecha,
-          vacunaNombre: vacunaNombre,
-          vacunaClave: vacunaClave,
-        );
-      }
+      consultasPorMascota
+          .putIfAbsent(consulta.mascotaId, () => <Consulta>[])
+          .add(consulta);
     }
 
     final alertas = <Alerta>[];
 
-    for (final vencimiento in vigentes.values) {
-      final esVacunacion = vencimiento.tipo == TipoAlerta.vacunacion;
-      var estaVencida = vencimiento.fecha.isBefore(now);
-
-      if (esVacunacion) {
-        // Regla compartida con el carnet (REQ-041/043).
-        final estado = _calcularEstado(
-          proximaDosis: vencimiento.fecha,
-          now: now,
-          diasAnticipacion: config.anticipacionSanitariasDias,
-        );
-        if (estado != EstadoDosis.proxima && estado != EstadoDosis.vencida) {
-          continue;
-        }
-        estaVencida = estado == EstadoDosis.vencida;
-      } else if (vencimiento.fecha.isAfter(limite)) {
-        continue;
-      }
-
-      final mascota = mascotas[vencimiento.mascotaId];
+    for (final entry in consultasPorMascota.entries) {
+      final mascota = mascotas[entry.key];
       if (mascota == null || !mascota.isActive) continue;
 
       final propietario = propietarios[mascota.propietarioId];
       if (propietario == null || !propietario.estado) continue;
 
-      final claveBase = '${vencimiento.tipo.name}:${mascota.id}:'
-          '${vencimiento.fecha.toIso8601String()}';
-      final clave = vencimiento.vacunaClave == null
-          ? claveBase
-          : '${vencimiento.tipo.name}:${mascota.id}:'
-              '${vencimiento.vacunaClave}:'
-              '${vencimiento.fecha.toIso8601String()}';
-      // Retrocompatibilidad: antes de REQ-043 las vacunas se deduplicaban sin
-      // el nombre, así que también se respeta esa clave legacy.
-      if (clavesEnviadas.contains(clave) ||
-          (vencimiento.vacunaClave != null &&
-              clavesEnviadas.contains(claveBase))) {
-        continue;
+      final consultasMascota = entry.value;
+
+      final carnetVacunacion = _construirCarnetVacunacion.call(
+        consultas: consultasMascota,
+        now: now,
+        diasAnticipacion: config.anticipacionSanitariasDias,
+      );
+      for (final dosis in [
+        ...carnetVacunacion.proximas,
+        ...carnetVacunacion.vencidas,
+      ]) {
+        final alerta = _alertaDeVacunacion(
+          dosis,
+          mascota,
+          propietario,
+          clavesEnviadas,
+        );
+        if (alerta != null) alertas.add(alerta);
       }
 
-      final motivo = esVacunacion && vencimiento.vacunaNombre != null
-          ? '${vencimiento.tipo.label}: ${vencimiento.vacunaNombre} '
-              'de ${mascota.nombre}'
-          : '${vencimiento.tipo.label} de ${mascota.nombre}';
-
-      alertas.add(Alerta(
-        clave: clave,
-        tipo: vencimiento.tipo,
-        mascotaId: mascota.id,
-        mascotaNombre: mascota.nombre,
-        propietarioId: propietario.id,
-        propietarioNombre: propietario.nombre,
-        fechaEvento: vencimiento.fecha,
-        motivo: motivo,
-        vencida: estaVencida,
-        telefonoRaw: propietario.telefono,
-      ));
+      final carnetDesparasitacion = _construirCarnetDesparasitacion.call(
+        consultas: consultasMascota,
+        now: now,
+        diasAnticipacion: config.anticipacionSanitariasDias,
+      );
+      for (final dosis in [
+        ...carnetDesparasitacion.proximas,
+        ...carnetDesparasitacion.vencidas,
+      ]) {
+        final alerta = _alertaDeDesparasitacion(
+          dosis,
+          mascota,
+          propietario,
+          clavesEnviadas,
+        );
+        if (alerta != null) alertas.add(alerta);
+      }
     }
 
     return alertas;
   }
 
-  /// `nombreVacuna ?? motivo`, sin espacios extremos (REQ-042/043).
-  String _nombreVacuna(Consulta consulta) {
-    final nombre = consulta.nombreVacuna?.trim();
-    if (nombre != null && nombre.isNotEmpty) {
-      return nombre;
+  Alerta? _alertaDeVacunacion(
+    DosisVacuna dosis,
+    Mascota mascota,
+    Propietario propietario,
+    Set<String> clavesEnviadas,
+  ) {
+    final fecha = dosis.proximaDosis;
+    if (fecha == null) return null;
+
+    final clave = '${TipoAlerta.vacunacion.name}:${mascota.id}:'
+        '${dosis.clave}:${fecha.toIso8601String()}';
+    // Retrocompatibilidad: antes las vacunas se deduplicaban sin el nombre.
+    final claveLegacy = '${TipoAlerta.vacunacion.name}:${mascota.id}:'
+        '${fecha.toIso8601String()}';
+    if (clavesEnviadas.contains(clave) ||
+        clavesEnviadas.contains(claveLegacy)) {
+      return null;
     }
-    return consulta.motivo.trim();
+
+    return Alerta(
+      clave: clave,
+      tipo: TipoAlerta.vacunacion,
+      mascotaId: mascota.id,
+      mascotaNombre: mascota.nombre,
+      propietarioId: propietario.id,
+      propietarioNombre: propietario.nombre,
+      fechaEvento: fecha,
+      motivo: '${TipoAlerta.vacunacion.label}: ${dosis.nombre} '
+          'de ${mascota.nombre}',
+      vencida: dosis.estado == EstadoDosis.vencida,
+      telefonoRaw: propietario.telefono,
+    );
+  }
+
+  Alerta? _alertaDeDesparasitacion(
+    DosisDesparasitacion dosis,
+    Mascota mascota,
+    Propietario propietario,
+    Set<String> clavesEnviadas,
+  ) {
+    final fecha = dosis.proximaDosis;
+    if (fecha == null) return null;
+
+    final clave = '${TipoAlerta.desparasitacion.name}:${mascota.id}:'
+        '${dosis.clave}:${fecha.toIso8601String()}';
+    if (clavesEnviadas.contains(clave)) return null;
+
+    final producto = dosis.nombre;
+    final motivo = producto.toLowerCase() ==
+            TipoAlerta.desparasitacion.label.toLowerCase()
+        ? '${TipoAlerta.desparasitacion.label} de ${mascota.nombre}'
+        : '${TipoAlerta.desparasitacion.label}: $producto de ${mascota.nombre}';
+
+    return Alerta(
+      clave: clave,
+      tipo: TipoAlerta.desparasitacion,
+      mascotaId: mascota.id,
+      mascotaNombre: mascota.nombre,
+      propietarioId: propietario.id,
+      propietarioNombre: propietario.nombre,
+      fechaEvento: fecha,
+      motivo: motivo,
+      vencida: dosis.estado == EstadoDosis.vencida,
+      telefonoRaw: propietario.telefono,
+    );
   }
 }

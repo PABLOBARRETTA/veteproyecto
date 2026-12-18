@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/presentation/extensions/tipo_evento_x.dart';
 import 'package:veteproyecto/features/reportes/domain/models/resumen_dashboard.dart';
 import 'package:veteproyecto/features/reportes/presentation/providers/reportes_provider.dart';
 import 'package:veteproyecto/features/reportes/presentation/widgets/chart_card.dart';
 import 'package:veteproyecto/features/reportes/presentation/widgets/consultas_line_chart.dart';
+import 'package:veteproyecto/features/reportes/presentation/widgets/dashboard_financiero.dart';
 import 'package:veteproyecto/features/reportes/presentation/widgets/kpi_grid.dart';
 import 'package:veteproyecto/features/reportes/presentation/widgets/pacientes_bar_chart.dart';
 import 'package:veteproyecto/features/reportes/presentation/widgets/periodo_selector.dart';
@@ -25,6 +27,7 @@ class ReportesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final resumenAsync = ref.watch(dashboardReportesProvider);
+    final financieroAsync = ref.watch(dashboardFinancieroProvider);
 
     return Scaffold(
       appBar: VeteAppBar(title: 'Reportes'),
@@ -37,6 +40,7 @@ class ReportesPage extends ConsumerWidget {
             child: RefreshIndicator(
               onRefresh: () async {
                 ref.invalidate(dashboardReportesProvider);
+                ref.invalidate(dashboardFinancieroProvider);
                 await ref.read(dashboardReportesProvider.future);
               },
               child: resumenAsync.when(
@@ -46,8 +50,10 @@ class ReportesPage extends ConsumerWidget {
                 ),
                 error: (error, _) => _EstadoError(
                   error: error,
-                  onReintentar: () =>
-                      ref.invalidate(dashboardReportesProvider),
+                  onReintentar: () {
+                    ref.invalidate(dashboardReportesProvider);
+                    ref.invalidate(dashboardFinancieroProvider);
+                  },
                 ),
                 data: (resumen) => ListView(
                   key: const Key('reportes_contenido'),
@@ -59,6 +65,21 @@ class ReportesPage extends ConsumerWidget {
                     VeteSpacing.xl,
                   ),
                   children: [
+                    financieroAsync.when(
+                      data: (financiero) =>
+                          DashboardFinanciero(resumen: financiero),
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, __) => const _FinancieroNoDisponible(),
+                    ),
+                    const SizedBox(height: VeteSpacing.md),
+                    Text(
+                      'Actividad clínica',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: VeteSpacing.sm),
                     KpiGrid(resumen: resumen),
                     if (resumen.sinActividad)
                       Padding(
@@ -78,6 +99,26 @@ class ReportesPage extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FinancieroNoDisponible extends StatelessWidget {
+  const _FinancieroNoDisponible();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<VeteColors>()!;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: VeteSpacing.sm),
+      child: Text(
+        'No se pudo cargar el resumen financiero del período',
+        key: const Key('financiero_error'),
+        style: theme.textTheme.bodySmall
+            ?.copyWith(color: colors.textSecondary),
       ),
     );
   }

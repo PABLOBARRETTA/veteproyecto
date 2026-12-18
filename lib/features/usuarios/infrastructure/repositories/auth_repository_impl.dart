@@ -52,4 +52,22 @@ class AuthRepositoryImpl implements IAuthRepository {
 
   @override
   Future<void> cerrarSesion() => _datasource.signOut();
+
+  @override
+  Future<void> solicitarRecuperacionPassword({required String email}) async {
+    try {
+      await _datasource.enviarEmailRecuperacion(email.trim().toLowerCase());
+    } on AuthException {
+      throw const RecuperacionPasswordException();
+    }
+  }
+
+  @override
+  Future<void> restablecerPassword(String nuevaPassword) async {
+    try {
+      await _datasource.actualizarPassword(nuevaPassword);
+    } on AuthException {
+      throw const RestablecerPasswordException();
+    }
+  }
 }

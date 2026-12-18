@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Kanagawa Dragon color palette for the Vete application.
+/// Paleta oficial de puntoVet para la aplicación.
 ///
 /// Implements Flutter's [ThemeExtension] pattern to provide type-safe
 /// access to custom colors throughout the app.
@@ -11,21 +11,20 @@ import 'package:flutter/material.dart';
 /// Container(color: colors.background);
 /// ```
 ///
-/// **Palette:** Based on Kanagawa Dragon (dark theme)
-/// - Background: Deep indigo (#181820)
-/// - Primary: Soft purple (#938AA9)
-/// - Accent: Sky blue (#7FB4CA)
-/// - Success: Spring green (#76946A)
-/// - Error: Autumn red (#C34043)
+/// **Palette:** puntoVet
+/// - Primary: Azul Oscuro (#0A2540) — AppBars, menús, encabezados y títulos.
+/// - Accent: Azul Turquesa (#00B4D8) — botones de acción, badges e íconos.
+/// - Background: Gris Claro (#F8FAFC) — pantallas.
+/// - Surface: Blanco (#FFFFFF) — tarjetas y contenedores.
 @immutable
 class VeteColors extends ThemeExtension<VeteColors> {
   /// Background color for Scaffold and main containers.
   final Color background;
 
-  /// Primary interactive color (buttons, borders, focus states).
+  /// Color primario de marca (Azul Oscuro). AppBars, menús y títulos.
   final Color primary;
 
-  /// Accent color for primary CTAs and emphasis.
+  /// Color de acento (Azul Turquesa). Botones de acción, badges, íconos y FAB.
   final Color accent;
 
   /// Primary text color (high contrast).
@@ -74,27 +73,31 @@ class VeteColors extends ThemeExtension<VeteColors> {
     required this.onAccent,
   });
 
-  /// Creates the dark theme variant with Kanagawa Dragon palette.
-  factory VeteColors.dark() {
+  /// Crea la paleta clara oficial de puntoVet.
+  factory VeteColors.light() {
     return const VeteColors(
-      // Primarios
-      background: Color(0xFF181820),
-      primary: Color(0xFF938AA9),
-      accent: Color(0xFF7FB4CA),
-      textPrimary: Color(0xFFC5C9C5),
+      // Marca puntoVet
+      background: Color(0xFFF8FAFC), // Gris claro
+      primary: Color(0xFF0A2540), // Azul oscuro
+      accent: Color(0xFF00B4D8), // Azul turquesa
+      textPrimary: Color(0xFF0A2540),
       // Semánticos
-      success: Color(0xFF76946A),
-      error: Color(0xFFC34043),
-      warning: Color(0xFFFFA066),
-      info: Color(0xFF7FB4CA),
+      success: Color(0xFF16A34A),
+      error: Color(0xFFDC2626),
+      warning: Color(0xFFD97706),
+      info: Color(0xFF00B4D8),
       // Derivados
-      surface: Color(0xFF1F1F28),
-      textSecondary: Color(0xFF727169),
-      divider: Color(0xFF2A2A37),
-      onPrimary: Color(0xFF181820),
-      onAccent: Color(0xFF181820),
+      surface: Color(0xFFFFFFFF), // Blanco
+      textSecondary: Color(0xFF64748B),
+      divider: Color(0xFFE2E8F0),
+      onPrimary: Color(0xFFFFFFFF),
+      onAccent: Color(0xFFFFFFFF),
     );
   }
+
+  /// Alias heredado. Devolvía la paleta Kanagawa Dragon; ahora se conserva
+  /// únicamente por compatibilidad y devuelve la paleta oficial [light].
+  factory VeteColors.dark() => VeteColors.light();
 
   @override
   VeteColors copyWith({

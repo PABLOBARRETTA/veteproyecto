@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
+import 'package:veteproyecto/features/configuracion/application/providers/clinica_config_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
@@ -29,7 +30,6 @@ class RecordatoriosPage extends ConsumerStatefulWidget {
 
 class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
   static const _normalizarTelefono = NormalizarTelefonoUseCase();
-  static const _construirMensaje = ConstruirMensajeUseCase();
 
   FiltroRecordatorios _filtro = FiltroRecordatorios.todas;
   final Set<String> _enviando = <String>{};
@@ -66,7 +66,9 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
     setState(() => _enviando.addAll(claves));
 
     try {
-      final mensaje = _construirMensaje.grupal(grupo);
+      final mensaje = ConstruirMensajeUseCase(
+        datosClinica: ref.read(datosClinicaProvider),
+      ).grupal(grupo);
       await Clipboard.setData(ClipboardData(text: mensaje));
 
       final abierto =

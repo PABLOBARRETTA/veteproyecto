@@ -5,6 +5,7 @@ import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_spacing.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/mascotas/domain/exceptions/propietario_exceptions.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
@@ -27,6 +28,8 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
   final _emailController = TextEditingController();
   final _dniController = TextEditingController();
   final _direccionController = TextEditingController();
+  final _cuitController = TextEditingController();
+  CondicionIva? _condicionIva;
   bool _guardando = false;
 
   Propietario? _propietarioOriginal;
@@ -52,6 +55,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
     _emailController.dispose();
     _dniController.dispose();
     _direccionController.dispose();
+    _cuitController.dispose();
     super.dispose();
   }
 
@@ -77,6 +81,8 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
         _dniController.text = propietario.dni ?? '';
         _emailController.text = propietario.email ?? '';
         _direccionController.text = propietario.direccion ?? '';
+        _cuitController.text = propietario.cuit ?? '';
+        _condicionIva = propietario.condicionIva;
         _cargandoPropietario = false;
       });
     } catch (e) {
@@ -101,6 +107,19 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
     return null;
   }
 
+  String? _validateCuit(String? value) {
+    if (value == null || value.isEmpty) {
+      return null; // Campo opcional
+    }
+
+    final regex = RegExp(r'^\d{11}$');
+    if (!regex.hasMatch(value)) {
+      return 'CUIT debe contener 11 dígitos numéricos';
+    }
+
+    return null;
+  }
+
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
     if (_isEdit && _propietarioOriginal == null) return;
@@ -112,6 +131,7 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
         final dni = _dniController.text.trim();
         final email = _emailController.text.trim();
         final direccion = _direccionController.text.trim();
+        final cuit = _cuitController.text.trim();
 
         final actualizado = _propietarioOriginal!.copyWith(
           nombre: _nombreController.text.trim(),
@@ -123,6 +143,10 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
           clearEmail: email.isEmpty,
           direccion: direccion.isEmpty ? null : direccion,
           clearDireccion: direccion.isEmpty,
+          cuit: cuit.isEmpty ? null : cuit,
+          clearCuit: cuit.isEmpty,
+          condicionIva: _condicionIva,
+          clearCondicionIva: _condicionIva == null,
         );
 
         await ref.read(updatePropietarioUseCaseProvider).call(actualizado);
@@ -152,6 +176,8 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
           dni: _dniController.text.isEmpty ? null : _dniController.text,
           direccion:
               _direccionController.text.isEmpty ? null : _direccionController.text,
+          cuit: _cuitController.text.isEmpty ? null : _cuitController.text.trim(),
+          condicionIva: _condicionIva,
           fechaAlta: DateTime.now(),
         );
 
@@ -300,6 +326,43 @@ class _PropietarioFormPageState extends ConsumerState<PropietarioFormPage> {
                 minLines: 1,
                 maxLines: 3,
                 textCapitalization: TextCapitalization.words,
+              ),
+              SizedBox(height: VeteSpacing.lg),
+              TextFormField(
+                controller: _cuitController,
+                decoration: InputDecoration(
+                  labelText: 'CUIT',
+                  hintText: 'Ej: 20123456789',
+                  border: const OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.receipt_long,
+                      color: Theme.of(context).extension<VeteColors>()!.accent),
+                ),
+                keyboardType: TextInputType.number,
+                maxLength: 11,
+                validator: _validateCuit,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<CondicionIva?>(
+                initialValue: _condicionIva,
+                decoration: InputDecoration(
+                  labelText: 'Condición frente al IVA',
+                  border: const OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.account_balance,
+                      color: Theme.of(context).extension<VeteColors>()!.accent),
+                ),
+                items: [
+                  const DropdownMenuItem<CondicionIva?>(
+                    value: null,
+                    child: Text('Sin especificar'),
+                  ),
+                  ...CondicionIva.values.map(
+                    (condicion) => DropdownMenuItem<CondicionIva?>(
+                      value: condicion,
+                      child: Text(condicion.displayName),
+                    ),
+                  ),
+                ],
+                onChanged: (value) => setState(() => _condicionIva = value),
               ),
               const SizedBox(height: 24),
               ElevatedButton(

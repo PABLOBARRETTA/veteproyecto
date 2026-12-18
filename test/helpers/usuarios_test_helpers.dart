@@ -36,6 +36,11 @@ class FakeUsuariosRepository implements IUsuariosRepository {
 
   int createCount = 0;
   int updateCount = 0;
+  int aprovisionarCount = 0;
+  String? lastAprovisionarUsuarioId;
+  String? lastAprovisionarNombre;
+  String? lastAprovisionarEmail;
+  bool? lastAprovisionarActivo;
 
   @override
   Future<bool> hayUsuarios() async => _usuarios.isNotEmpty;
@@ -124,6 +129,20 @@ class FakeUsuariosRepository implements IUsuariosRepository {
   Future<int> contarActivosPorRol(RolUsuario rol) async {
     return _usuarios.where((u) => u.activo && u.rol == rol).length;
   }
+
+  @override
+  Future<void> aprovisionarPerfilVeterinario({
+    required String usuarioId,
+    required String nombre,
+    required String email,
+    required bool activo,
+  }) async {
+    aprovisionarCount++;
+    lastAprovisionarUsuarioId = usuarioId;
+    lastAprovisionarNombre = nombre;
+    lastAprovisionarEmail = email;
+    lastAprovisionarActivo = activo;
+  }
 }
 
 class FakeIniciarSesionUseCase implements IniciarSesionUseCase {
@@ -184,6 +203,23 @@ class FakeAuthRepository implements IAuthRepository {
   Future<void> cerrarSesion() async {
     logoutCount++;
     actual = null;
+  }
+
+  int recuperacionCount = 0;
+  String? lastRecuperacionEmail;
+  String? lastNuevaPassword;
+
+  @override
+  Future<void> solicitarRecuperacionPassword({required String email}) async {
+    recuperacionCount++;
+    lastRecuperacionEmail = email;
+    if (error != null) throw error!;
+  }
+
+  @override
+  Future<void> restablecerPassword(String nuevaPassword) async {
+    lastNuevaPassword = nuevaPassword;
+    if (error != null) throw error!;
   }
 }
 

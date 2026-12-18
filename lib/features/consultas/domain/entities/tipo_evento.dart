@@ -1,6 +1,3 @@
-import 'package:flutter/material.dart';
-import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
-
 /// Tipos de evento clínico para una consulta veterinaria
 enum TipoEvento {
   /// Atención clínica general
@@ -16,7 +13,7 @@ enum TipoEvento {
   desparasitacion,
 }
 
-/// Extension methods para TipoEvento
+/// Extension methods de dominio para TipoEvento (sin dependencias de UI)
 extension TipoEventoExtension on TipoEvento {
   /// Retorna el label en español para mostrar en UI
   String get label {
@@ -29,20 +26,6 @@ extension TipoEventoExtension on TipoEvento {
         return 'Cirugía';
       case TipoEvento.desparasitacion:
         return 'Desparasitación';
-    }
-  }
-
-  /// Retorna el color asociado al tipo según Kanagawa Dragon palette
-  Color color(VeteColors veteColors) {
-    switch (this) {
-      case TipoEvento.consultaGeneral:
-        return veteColors.info; // Azul
-      case TipoEvento.vacunacion:
-        return veteColors.success; // Verde
-      case TipoEvento.cirugia:
-        return veteColors.error; // Rojo
-      case TipoEvento.desparasitacion:
-        return veteColors.warning; // Naranja
     }
   }
 

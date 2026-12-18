@@ -5,41 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
-import 'package:veteproyecto/features/turnos/domain/repositories/i_veterinarios_repository.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/veterinario_dropdown.dart';
-
-class _FakeVeterinariosRepository implements IVeterinariosRepository {
-  final List<Veterinario> veterinarios;
-  _FakeVeterinariosRepository(this.veterinarios);
-
-  @override
-  Future<List<Veterinario>> getAll({bool soloActivos = true}) async =>
-      veterinarios;
-
-  @override
-  Future<void> create(Veterinario veterinario) async {}
-  @override
-  Future<void> deactivate(String id) async {}
-  @override
-  Future<Veterinario?> getById(String id) async => null;
-  @override
-  Future<void> update(Veterinario veterinario) async {}
-}
-
-class _LoadingVeterinariosRepository implements IVeterinariosRepository {
-  @override
-  Future<List<Veterinario>> getAll({bool soloActivos = true}) =>
-      Completer<List<Veterinario>>().future;
-
-  @override
-  Future<void> create(Veterinario veterinario) async {}
-  @override
-  Future<void> deactivate(String id) async {}
-  @override
-  Future<Veterinario?> getById(String id) async => null;
-  @override
-  Future<void> update(Veterinario veterinario) async {}
-}
 
 Veterinario _fakeVet(String id, String nombre) => Veterinario(
       id: id,
@@ -48,14 +14,16 @@ Veterinario _fakeVet(String id, String nombre) => Veterinario(
       fechaAlta: DateTime(2026, 1, 1),
     );
 
-Widget _buildDropdown(
-  IVeterinariosRepository repository, {
+Widget _buildDropdown({
+  required Future<List<Veterinario>> veterinarios,
   String? value,
   required ValueChanged<String?> onChanged,
 }) {
   return ProviderScope(
     overrides: [
-      veterinariosRepositoryProvider.overrideWithValue(repository),
+      veterinariosActivosDesdeUsuariosProvider.overrideWith(
+        (ref) => veterinarios,
+      ),
     ],
     child: MaterialApp(
       home: Scaffold(
@@ -68,7 +36,7 @@ Widget _buildDropdown(
 void main() {
   testWidgets('estado loading muestra indicador', (tester) async {
     await tester.pumpWidget(_buildDropdown(
-      _LoadingVeterinariosRepository(),
+      veterinarios: Completer<List<Veterinario>>().future,
       onChanged: (_) {},
     ));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -76,11 +44,13 @@ void main() {
 
   testWidgets('estado data puebla el dropdown con los nombres de veterinarios',
       (tester) async {
-    final repo = _FakeVeterinariosRepository([
-      _fakeVet('vet-1', 'Dra. Ana'),
-      _fakeVet('vet-2', 'Dr. Luis'),
-    ]);
-    await tester.pumpWidget(_buildDropdown(repo, onChanged: (_) {}));
+    await tester.pumpWidget(_buildDropdown(
+      veterinarios: Future.value([
+        _fakeVet('vet-1', 'Dra. Ana'),
+        _fakeVet('vet-2', 'Dr. Luis'),
+      ]),
+      onChanged: (_) {},
+    ));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('veterinario_dropdown')));
@@ -91,13 +61,12 @@ void main() {
 
   testWidgets('seleccionar un item invoca onChanged con el id correcto',
       (tester) async {
-    final repo = _FakeVeterinariosRepository([
-      _fakeVet('vet-1', 'Dra. Ana'),
-      _fakeVet('vet-2', 'Dr. Luis'),
-    ]);
     String? selected;
     await tester.pumpWidget(_buildDropdown(
-      repo,
+      veterinarios: Future.value([
+        _fakeVet('vet-1', 'Dra. Ana'),
+        _fakeVet('vet-2', 'Dr. Luis'),
+      ]),
       onChanged: (v) => selected = v,
     ));
     await tester.pumpAndSettle();

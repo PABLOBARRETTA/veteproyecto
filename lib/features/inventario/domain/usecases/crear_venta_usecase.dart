@@ -1,3 +1,4 @@
+import 'package:veteproyecto/features/facturacion/domain/entities/medio_pago.dart';
 import 'package:veteproyecto/features/inventario/domain/entities/venta.dart';
 import 'package:veteproyecto/features/inventario/domain/entities/venta_item.dart';
 import 'package:veteproyecto/features/inventario/domain/exceptions/inventario_exceptions.dart';
@@ -17,6 +18,7 @@ class CrearVentaUseCase {
     required String usuarioId,
     required List<VentaItem> items,
     String? propietarioId,
+    MedioPago medioPago = MedioPago.efectivo,
     String? observaciones,
   }) async {
     final usuarioIdNormalizado = usuarioId.trim();
@@ -67,6 +69,7 @@ class CrearVentaUseCase {
           : propietarioNormalizado,
       usuarioId: usuario.id,
       items: items,
+      medioPago: medioPago,
       observaciones: observaciones?.trim(),
     );
 

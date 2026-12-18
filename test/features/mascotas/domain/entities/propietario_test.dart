@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 
 void main() {
@@ -181,6 +182,75 @@ void main() {
       expect(updated.email, 'juan@example.com');
       expect(updated.direccion, 'Calle 1');
       expect(updated.fechaBaja, DateTime(2024, 2, 1));
+    });
+  });
+
+  group('Propietario Entity — campos fiscales (cuit, condicionIva)', () {
+    test('constructor acepta campos fiscales nulos', () {
+      final propietario = Propietario(
+        id: '1',
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        telefono: '123',
+        fechaAlta: DateTime(2024, 1, 1),
+      );
+
+      expect(propietario.cuit, isNull);
+      expect(propietario.condicionIva, isNull);
+    });
+
+    test('constructor acepta cuit y condicionIva válidos', () {
+      final propietario = Propietario(
+        id: '1',
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        telefono: '123',
+        cuit: '20123456789',
+        condicionIva: CondicionIva.responsableInscripto,
+        fechaAlta: DateTime(2024, 1, 1),
+      );
+
+      expect(propietario.cuit, '20123456789');
+      expect(propietario.condicionIva, CondicionIva.responsableInscripto);
+    });
+
+    test('copyWith actualiza cuit y condicionIva sin tocar el resto', () {
+      final original = Propietario(
+        id: '1',
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        telefono: '123',
+        fechaAlta: DateTime(2024, 1, 1),
+      );
+
+      final updated = original.copyWith(
+        cuit: '20123456789',
+        condicionIva: CondicionIva.monotributo,
+      );
+
+      expect(updated.cuit, '20123456789');
+      expect(updated.condicionIva, CondicionIva.monotributo);
+      expect(updated.nombre, 'Juan');
+      expect(updated.telefono, '123');
+    });
+
+    test('clearCuit y clearCondicionIva dejan los campos nulos', () {
+      final original = Propietario(
+        id: '1',
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        telefono: '123',
+        cuit: '20123456789',
+        condicionIva: CondicionIva.exento,
+        fechaAlta: DateTime(2024, 1, 1),
+      );
+
+      final updated =
+          original.copyWith(clearCuit: true, clearCondicionIva: true);
+
+      expect(updated.cuit, isNull);
+      expect(updated.condicionIva, isNull);
+      expect(updated.nombre, 'Juan');
     });
   });
 }

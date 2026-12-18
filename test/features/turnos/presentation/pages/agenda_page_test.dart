@@ -138,7 +138,7 @@ Turno _turno({
     );
 
 /// Viewport ampliado (mismo patrón que `consulta_form_page_test.dart`): las
-/// 24 franjas horarias de la vista diaria no entran en el tamaño default de
+/// franjas horarias de la vista diaria no entran en el tamaño default de
 /// test (800x600) — agrandar la ventana evita depender de scroll manual.
 void _ampliarViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(800, 2400);
@@ -172,6 +172,8 @@ Widget _buildHarness({
       ...sesion,
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      veterinariosActivosDesdeUsuariosProvider
+          .overrideWith((ref) => veterinariosRepository.getAll()),
       listaEsperaRepositoryProvider.overrideWithValue(
           listaEsperaRepository ?? _FakeListaEsperaRepository()),
       mascotaByIdProvider.overrideWith((ref, id) async => mascotas[id]),
@@ -194,6 +196,8 @@ Widget _buildRouterHarness({
       ...sesionOverridesAdmin(),
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      veterinariosActivosDesdeUsuariosProvider
+          .overrideWith((ref) => veterinariosRepository.getAll()),
       listaEsperaRepositoryProvider
           .overrideWithValue(_FakeListaEsperaRepository()),
     ],
@@ -233,6 +237,8 @@ Widget _buildAgendaDetalleHarness({
       ...sesionOverridesAdmin(),
       turnosRepositoryProvider.overrideWithValue(turnosRepository),
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      veterinariosActivosDesdeUsuariosProvider
+          .overrideWith((ref) => veterinariosRepository.getAll()),
       listaEsperaRepositoryProvider
           .overrideWithValue(_FakeListaEsperaRepository()),
       mascotaByIdProvider.overrideWith((ref, id) async => mascotas[id]),

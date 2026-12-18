@@ -1,3 +1,5 @@
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
+
 class Propietario {
   final String id;
   final String nombre;
@@ -6,6 +8,8 @@ class Propietario {
   final String telefono;
   final String? email;
   final String? direccion;
+  final String? cuit;
+  final CondicionIva? condicionIva;
   final bool estado;
   final DateTime fechaAlta;
   final DateTime? fechaBaja;
@@ -18,6 +22,8 @@ class Propietario {
     required this.telefono,
     this.email,
     this.direccion,
+    this.cuit,
+    this.condicionIva,
     this.estado = true,
     required this.fechaAlta,
     this.fechaBaja,
@@ -31,12 +37,16 @@ class Propietario {
     String? telefono,
     String? email,
     String? direccion,
+    String? cuit,
+    CondicionIva? condicionIva,
     bool? estado,
     DateTime? fechaAlta,
     DateTime? fechaBaja,
     bool clearDni = false,
     bool clearEmail = false,
     bool clearDireccion = false,
+    bool clearCuit = false,
+    bool clearCondicionIva = false,
     bool clearFechaBaja = false,
   }) {
     return Propietario(
@@ -47,6 +57,9 @@ class Propietario {
       telefono: telefono ?? this.telefono,
       email: clearEmail ? null : (email ?? this.email),
       direccion: clearDireccion ? null : (direccion ?? this.direccion),
+      cuit: clearCuit ? null : (cuit ?? this.cuit),
+      condicionIva:
+          clearCondicionIva ? null : (condicionIva ?? this.condicionIva),
       estado: estado ?? this.estado,
       fechaAlta: fechaAlta ?? this.fechaAlta,
       fechaBaja: clearFechaBaja ? null : (fechaBaja ?? this.fechaBaja),

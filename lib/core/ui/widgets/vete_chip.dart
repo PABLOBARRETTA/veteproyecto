@@ -10,7 +10,7 @@ enum ChipType {
   info,
 }
 
-/// Chip con colores semánticos Kanagawa.
+/// Chip con colores semánticos de puntoVet.
 ///
 /// Example:
 /// ```dart

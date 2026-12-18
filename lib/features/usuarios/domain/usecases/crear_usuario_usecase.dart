@@ -37,11 +37,22 @@ class CrearUsuarioUseCase {
       );
     }
 
-    return _repository.crear(
+    final usuario = await _repository.crear(
       nombre: nombreNormalizado,
       email: emailNormalizado,
       password: password,
       rol: rol,
     );
+
+    if (rol == RolUsuario.veterinario) {
+      await _repository.aprovisionarPerfilVeterinario(
+        usuarioId: usuario.id,
+        nombre: usuario.nombre,
+        email: usuario.email,
+        activo: usuario.activo,
+      );
+    }
+
+    return usuario;
   }
 }

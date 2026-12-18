@@ -1,4 +1,5 @@
-﻿import 'package:supabase_flutter/supabase_flutter.dart';
+﻿import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 
@@ -10,6 +11,14 @@ import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 ///   (sin persistir sesión) para no pisar la sesión del admin logueado.
 class AuthSupabaseDataSource {
   static const String tablaUsuarios = 'usuarios';
+
+  /// URL de retorno del enlace de recuperación en plataformas nativas.
+  ///
+  /// En web se envía `null` y Supabase vuelve al origen actual (Site URL). En
+  /// nativo se necesita un esquema propio registrado en la app y en la lista de
+  /// redirect URLs permitidas del proyecto de Supabase.
+  static const String redirectRecuperacion =
+      'com.veteproyecto.app://reset-password';
 
   final SupabaseClient _supabase;
   final String _supabaseUrl;
@@ -63,7 +72,7 @@ class AuthSupabaseDataSource {
     final secondary = SupabaseClient(
       _supabaseUrl,
       _supabaseAnonKey,
-      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     try {
       final res = await secondary.auth.signUp(email: email, password: password);
@@ -94,6 +103,18 @@ class AuthSupabaseDataSource {
   /// Actualiza contraseña del usuario actualmente autenticado.
   Future<void> actualizarPassword(String password) async {
     await _supabase.auth.updateUser(UserAttributes(password: password));
+  }
+
+  /// Envía un email con el enlace para restablecer la contraseña.
+  ///
+  /// Al abrir el enlace, Supabase crea una sesión de recuperación y emite el
+  /// evento `passwordRecovery`; recién ahí se puede llamar a
+  /// [actualizarPassword] para fijar la nueva contraseña.
+  Future<void> enviarEmailRecuperacion(String email) {
+    return _supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo: kIsWeb ? null : redirectRecuperacion,
+    );
   }
 
   Usuario mapRow(Map<String, dynamic> row) {

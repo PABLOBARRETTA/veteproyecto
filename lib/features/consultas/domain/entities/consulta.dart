@@ -13,6 +13,9 @@ class Consulta {
   final String? tratamiento;
   final String? observaciones;
   final String veterinario;
+  final String? veterinarioId;
+  final String? veterinarioMatricula;
+  final String? turnoId;
   final DateTime? proximaCita;
   final List<String> adjuntos;
   final ConsultaEstado estado;
@@ -39,6 +42,9 @@ class Consulta {
     this.tratamiento,
     this.observaciones,
     required this.veterinario,
+    this.veterinarioId,
+    this.veterinarioMatricula,
+    this.turnoId,
     this.proximaCita,
     required this.adjuntos,
     required this.estado,
@@ -81,6 +87,9 @@ class Consulta {
     required DateTime fechaConsulta,
     required String motivo,
     required String veterinario,
+    String? veterinarioId,
+    String? veterinarioMatricula,
+    String? turnoId,
     String? sintomas,
     String? diagnostico,
     String? tratamiento,
@@ -107,6 +116,9 @@ class Consulta {
       tratamiento: tratamiento,
       observaciones: observaciones,
       veterinario: veterinario,
+      veterinarioId: veterinarioId,
+      veterinarioMatricula: veterinarioMatricula,
+      turnoId: turnoId,
       proximaCita: proximaCita,
       adjuntos: adjuntos ?? [],
       estado: estado ?? ConsultaEstado.pendiente,
@@ -133,6 +145,9 @@ class Consulta {
     String? tratamiento,
     String? observaciones,
     String? veterinario,
+    String? veterinarioId,
+    String? veterinarioMatricula,
+    String? turnoId,
     DateTime? proximaCita,
     List<String>? adjuntos,
     ConsultaEstado? estado,
@@ -158,6 +173,9 @@ class Consulta {
       tratamiento: tratamiento ?? this.tratamiento,
       observaciones: observaciones ?? this.observaciones,
       veterinario: veterinario ?? this.veterinario,
+      veterinarioId: veterinarioId ?? this.veterinarioId,
+      veterinarioMatricula: veterinarioMatricula ?? this.veterinarioMatricula,
+      turnoId: turnoId ?? this.turnoId,
       proximaCita: proximaCita ?? this.proximaCita,
       adjuntos: adjuntos ?? this.adjuntos,
       estado: estado ?? this.estado,

@@ -7,7 +7,7 @@
 /// import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 ///
 /// // Now you can access:
-/// VeteColors.dark()
+/// VeteColors.light()
 /// VeteSpacing.md
 /// VeteRadii.md
 /// ```

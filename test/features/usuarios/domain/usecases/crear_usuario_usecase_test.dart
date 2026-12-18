@@ -28,6 +28,23 @@ void main() {
       expect(usuario.rol, RolUsuario.recepcionista);
       expect(usuario.activo, isTrue);
       expect(repository.createCount, 1);
+      expect(repository.aprovisionarCount, 0);
+    });
+
+    test('aprovisiona perfil veterinario al crear un usuario Veterinario',
+        () async {
+      final usuario = await useCase(
+        nombre: 'Dra. Ana',
+        email: 'ana@vet.com',
+        password: testPassword,
+        rol: RolUsuario.veterinario,
+      );
+
+      expect(repository.aprovisionarCount, 1);
+      expect(repository.lastAprovisionarUsuarioId, usuario.id);
+      expect(repository.lastAprovisionarNombre, 'Dra. Ana');
+      expect(repository.lastAprovisionarEmail, 'ana@vet.com');
+      expect(repository.lastAprovisionarActivo, isTrue);
     });
 
     test('rechaza email duplicado ignorando mayúsculas', () async {

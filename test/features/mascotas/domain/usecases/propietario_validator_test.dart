@@ -8,6 +8,7 @@ Propietario _propietario({
   String apellido = 'Pérez',
   String telefono = '5551234',
   String? dni,
+  String? cuit,
 }) {
   return Propietario(
     id: 'p1',
@@ -15,6 +16,7 @@ Propietario _propietario({
     apellido: apellido,
     telefono: telefono,
     dni: dni,
+    cuit: cuit,
     fechaAlta: DateTime(2024, 1, 1),
   );
 }
@@ -94,6 +96,43 @@ void main() {
         throwsA(
           isA<PropietarioValidationException>()
               .having((e) => e.field, 'field', 'dni'),
+        ),
+      );
+    });
+  });
+
+  group('PropietarioValidator — CUIT opcional', () {
+    test('acepta CUIT nulo o vacío', () {
+      expect(
+        () => PropietarioValidator.validate(_propietario(cuit: null)),
+        returnsNormally,
+      );
+      expect(
+        () => PropietarioValidator.validate(_propietario(cuit: '')),
+        returnsNormally,
+      );
+    });
+
+    test('acepta CUIT de 11 dígitos', () {
+      expect(
+        () => PropietarioValidator.validate(_propietario(cuit: '20123456789')),
+        returnsNormally,
+      );
+    });
+
+    test('rechaza CUIT con longitud incorrecta o no numérico', () {
+      expect(
+        () => PropietarioValidator.validate(_propietario(cuit: '2012345678')),
+        throwsA(
+          isA<PropietarioValidationException>()
+              .having((e) => e.field, 'field', 'cuit'),
+        ),
+      );
+      expect(
+        () => PropietarioValidator.validate(_propietario(cuit: '20-12345678-9')),
+        throwsA(
+          isA<PropietarioValidationException>()
+              .having((e) => e.field, 'field', 'cuit'),
         ),
       );
     });

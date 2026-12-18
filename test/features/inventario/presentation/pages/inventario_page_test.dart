@@ -7,6 +7,7 @@ import 'package:veteproyecto/features/inventario/application/providers/inventari
 import 'package:veteproyecto/features/inventario/domain/entities/medicamento.dart';
 import 'package:veteproyecto/features/inventario/domain/repositories/i_medicamentos_repository.dart';
 import 'package:veteproyecto/features/inventario/presentation/pages/inventario_page.dart';
+import 'package:veteproyecto/features/inventario/presentation/widgets/medicamento_detalle_sheet.dart';
 import 'package:veteproyecto/features/inventario/presentation/widgets/medicamento_form_dialog.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
@@ -241,6 +242,63 @@ void main() {
       expect(find.byKey(const Key('editar-medicamento-m-1')), findsOneWidget);
       expect(find.byKey(const Key('baja-medicamento-m-1')), findsNothing);
       expect(find.byKey(const Key('nuevo-medicamento-fab')), findsNothing);
+    });
+
+    testWidgets('al tocar un producto abre la ficha de detalle con su información completa',
+        (tester) async {
+      final repository = _FakeMedicamentosRepository([
+        Medicamento(
+          id: 'm-1',
+          nombre: 'Penicilina',
+          descripcion: 'Antibiótico inyectable',
+          laboratorio: 'Lab Vet',
+          presentacion: 'Frasco 50ml',
+          codigoBarras: '7790001',
+          costoNeto: 100,
+          porcentajeFlete: 10,
+          porcentajeGanancia: 20,
+          alicuotaIva: 21,
+          porcentajeIngresosBrutos: 3,
+          precio: 163.68,
+          stock: 2,
+          stockMinimo: 5,
+          fechaVencimiento: DateTime(2027, 5, 20),
+          fechaAlta: DateTime(2026, 1, 1),
+        ),
+      ]);
+
+      await tester.pumpWidget(_pagina(sesionOverridesAdmin(), repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('fila-m-1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MedicamentoDetalleSheet), findsOneWidget);
+      expect(find.text('Penicilina'), findsWidgets);
+      expect(find.text('Antibiótico inyectable'), findsOneWidget);
+      expect(find.text('Lab Vet'), findsOneWidget);
+      expect(find.text('Frasco 50ml'), findsOneWidget);
+      expect(find.text('7790001'), findsWidgets);
+      expect(find.text('20/05/2027'), findsWidgets);
+      expect(find.text('Stock actual'), findsOneWidget);
+      expect(find.text('Stock mínimo'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Precio de venta'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Precio de venta'), findsOneWidget);
+      expect(find.text('2'), findsWidgets);
+      expect(find.text('5'), findsWidgets);
+      expect(find.textContaining('163,68'), findsWidgets);
+      expect(find.text('10.0 %'), findsOneWidget);
+      expect(find.text('20.0 %'), findsOneWidget);
+      expect(find.text('21.0 %'), findsOneWidget);
+      expect(find.text('3.0 %'), findsOneWidget);
+      expect(find.textContaining('63.7'), findsWidgets);
     });
 
     testWidgets('admin da de baja un medicamento', (tester) async {

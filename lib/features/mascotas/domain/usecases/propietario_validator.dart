@@ -13,6 +13,8 @@ class PropietarioValidator {
     '^\\d{$dniMinDigits,$dniMaxDigits}\$',
   );
 
+  static final RegExp _cuitPattern = RegExp(r'^\d{11}$');
+
   const PropietarioValidator._();
 
   static void validate(Propietario propietario) {
@@ -42,6 +44,14 @@ class PropietarioValidator {
       throw PropietarioValidationException(
         'DNI debe contener solo números (7 u 8 dígitos)',
         field: 'dni',
+      );
+    }
+
+    final cuit = propietario.cuit?.trim();
+    if (cuit != null && cuit.isNotEmpty && !_cuitPattern.hasMatch(cuit)) {
+      throw PropietarioValidationException(
+        'CUIT debe contener 11 dígitos numéricos',
+        field: 'cuit',
       );
     }
   }

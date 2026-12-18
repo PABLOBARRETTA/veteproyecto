@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
+import 'package:veteproyecto/features/configuracion/application/providers/clinica_config_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/datos_clinica.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
 import 'package:veteproyecto/features/recordatorios/domain/usecases/abrir_whatsapp_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/domain/usecases/marcar_alerta_gestionada_usecase.dart';
@@ -103,6 +105,7 @@ void main() {
         overrides: [
           ...sesionOverridesAdmin(),
           alertasProvider.overrideWith((ref) async => alertas),
+          datosClinicaProvider.overrideWithValue(DatosClinica.porDefecto),
           abrirWhatsAppUseCaseProvider.overrideWithValue(abrir),
           marcarAlertaGestionadaUseCaseProvider.overrideWithValue(
             marcar ?? _FakeMarcarGestionada(),

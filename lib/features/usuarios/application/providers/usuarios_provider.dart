@@ -1,4 +1,5 @@
 ﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:veteproyecto/config/env.dart';
 import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/features/usuarios/application/state/sesion_notifier.dart';
@@ -13,6 +14,8 @@ import 'package:veteproyecto/features/usuarios/domain/usecases/crear_usuario_use
 import 'package:veteproyecto/features/usuarios/domain/usecases/dar_de_baja_usuario_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/iniciar_sesion_usecase.dart';
 import 'package:veteproyecto/features/usuarios/domain/usecases/listar_usuarios_usecase.dart';
+import 'package:veteproyecto/features/usuarios/domain/usecases/restablecer_password_usecase.dart';
+import 'package:veteproyecto/features/usuarios/domain/usecases/solicitar_recuperacion_password_usecase.dart';
 import 'package:veteproyecto/features/usuarios/infrastructure/datasources/auth_supabase_datasource.dart';
 import 'package:veteproyecto/features/usuarios/infrastructure/repositories/auth_repository_impl.dart';
 import 'package:veteproyecto/features/usuarios/infrastructure/repositories/usuarios_repository_supabase_impl.dart';
@@ -38,6 +41,16 @@ final authRepositoryProvider = Provider<IAuthRepository>((ref) {
 
 final iniciarSesionUseCaseProvider = Provider<IniciarSesionUseCase>((ref) {
   return IniciarSesionUseCase(ref.read(authRepositoryProvider));
+});
+
+final solicitarRecuperacionPasswordUseCaseProvider =
+    Provider<SolicitarRecuperacionPasswordUseCase>((ref) {
+  return SolicitarRecuperacionPasswordUseCase(ref.read(authRepositoryProvider));
+});
+
+final restablecerPasswordUseCaseProvider =
+    Provider<RestablecerPasswordUseCase>((ref) {
+  return RestablecerPasswordUseCase(ref.read(authRepositoryProvider));
 });
 
 final bootstrapAdminUseCaseProvider = Provider<BootstrapAdminUseCase>((ref) {
@@ -73,13 +86,36 @@ final hayUsuariosInicialProvider = Provider<bool>((ref) => true);
 
 final sesionProvider = StateNotifierProvider<SesionNotifier, SesionState>((ref) {
   final repository = ref.read(usuariosRepositoryProvider);
-  return SesionNotifier(
+  final notifier = SesionNotifier(
     iniciarSesion: ref.read(iniciarSesionUseCaseProvider),
     bootstrapAdmin: ref.read(bootstrapAdminUseCaseProvider),
     authRepository: ref.read(authRepositoryProvider),
     repository: repository,
     hayUsuarios: ref.read(hayUsuariosInicialProvider),
   );
+
+  // Escucha los eventos de Supabase Auth. Cuando el usuario abre el enlace de
+  // recuperación, Supabase emite `passwordRecovery`: avisamos al estado para
+  // que el router lo lleve a fijar la nueva contraseña.
+  final supabase = ref.watch(supabaseClientProvider);
+  final subscription = supabase.auth.onAuthStateChange.listen(
+    (authState) {
+      switch (authState.event) {
+        case AuthChangeEvent.passwordRecovery:
+          notifier.iniciarRecuperacionPassword();
+          break;
+        case AuthChangeEvent.signedOut:
+          notifier.cancelarRecuperacionPassword();
+          break;
+        default:
+          break;
+      }
+    },
+    onError: (_) {},
+  );
+  ref.onDispose(subscription.cancel);
+
+  return notifier;
 });
 
 final usuarioActualProvider = Provider<Usuario?>((ref) {

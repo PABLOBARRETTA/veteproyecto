@@ -14,7 +14,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  group('AppTheme.darkTheme', () {
+  group('AppTheme.lightTheme', () {
     late ThemeData theme;
 
     setUpAll(() {
@@ -30,7 +30,7 @@ void main() {
       // no se propague fuera de este setUpAll.
       ThemeData? resolvedTheme;
       runZonedGuarded(() {
-        resolvedTheme = AppTheme.darkTheme;
+        resolvedTheme = AppTheme.lightTheme;
       }, (error, stack) {
         // Ignorado a propósito: error esperado de GoogleFonts al no poder
         // descargar/leer la fuente Inter en el ambiente de test.
@@ -40,11 +40,11 @@ void main() {
         theme = resolvedTheme!;
       } else {
         // Fallback defensivo si la construcción sincrónica también falla.
-        final veteColors = VeteColors.dark();
-        theme = ThemeData.dark(useMaterial3: true).copyWith(
+        final veteColors = VeteColors.light();
+        theme = ThemeData.light(useMaterial3: true).copyWith(
           extensions: [veteColors],
-          colorScheme: ColorScheme.dark(
-            surface: veteColors.background,
+          colorScheme: ColorScheme.light(
+            surface: veteColors.surface,
             primary: veteColors.primary,
             secondary: veteColors.accent,
             error: veteColors.error,
@@ -62,8 +62,8 @@ void main() {
     test('tiene VeteColors en extensions', () {
       final veteColors = theme.extension<VeteColors>();
       expect(veteColors, isNotNull);
-      expect(veteColors!.background, const Color(0xFF181820));
-      expect(veteColors.primary, const Color(0xFF938AA9));
+      expect(veteColors!.background, const Color(0xFFF8FAFC));
+      expect(veteColors.primary, const Color(0xFF0A2540));
     });
 
     test('usa Inter como fuente de texto', () {
@@ -74,9 +74,9 @@ void main() {
       // En producción, GoogleFonts.interTextTheme() configurará Inter
     });
 
-    test('colorScheme background coincide con VeteColors', () {
+    test('colorScheme surface coincide con VeteColors.surface', () {
       final veteColors = theme.extension<VeteColors>()!;
-      expect(theme.colorScheme.surface, veteColors.background);
+      expect(theme.colorScheme.surface, veteColors.surface);
     });
 
     test('colorScheme primary coincide con VeteColors', () {

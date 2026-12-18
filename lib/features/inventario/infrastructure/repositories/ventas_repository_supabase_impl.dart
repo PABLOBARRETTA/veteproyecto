@@ -19,6 +19,7 @@ class VentasRepositorySupabaseImpl implements IVentasRepository {
         'p_propietario_id': venta.propietarioId,
         'p_usuario_id': venta.usuarioId,
         'p_items': venta.items.map((item) => item.toJson()).toList(),
+        'p_medio_pago': venta.medioPago.wireValue,
         'p_observaciones': venta.observaciones,
       });
       return respuesta as String;

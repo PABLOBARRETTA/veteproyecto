@@ -17,4 +17,14 @@ abstract interface class IAuthRepository {
 
   /// Cierra la sesión de Supabase Auth.
   Future<void> cerrarSesion();
+
+  /// Envía un email con el enlace para restablecer la contraseña de [email].
+  ///
+  /// Por seguridad el envío no revela si el email existe: la operación se
+  /// considera exitosa aunque la cuenta no esté registrada.
+  Future<void> solicitarRecuperacionPassword({required String email});
+
+  /// Fija una nueva contraseña para la sesión de recuperación activa
+  /// (`supabase.auth.updateUser`). Requiere haber abierto el enlace del email.
+  Future<void> restablecerPassword(String nuevaPassword);
 }

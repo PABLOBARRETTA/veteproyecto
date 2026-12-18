@@ -6,7 +6,10 @@ import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_chip.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart';
+import 'package:veteproyecto/features/recordatorios/domain/entities/tipo_alerta.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
@@ -147,6 +150,38 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No se pudo marcar el turno como ausente: $e')),
+      );
+    }
+  }
+
+  /// Inicia la atención de un turno: confirma automáticamente si estaba
+  /// `pendiente` y navega a la nueva consulta pasando `turnoId`, `mascotaId`,
+  /// `propietarioId` y `veterinarioId` como parámetros.
+  Future<void> _iniciarAtencion(Turno turno) async {
+    try {
+      if (turno.estado == TurnoEstado.pendiente) {
+        await ref.read(confirmTurnoUseCaseProvider).call(turno.id);
+        invalidateTurnosProviders(ref.invalidate, turnoId: turno.id);
+        invalidateRecordatorios(ref.invalidate);
+      }
+      if (!mounted) return;
+
+      final mascota =
+          ref.read(mascotaByIdProvider(turno.mascotaId)).valueOrNull;
+      final veterinario =
+          ref.read(veterinarioByIdProvider(turno.veterinarioId)).valueOrNull;
+      final queryParameters = <String, String>{
+        'turnoId': turno.id,
+        if (mascota != null) 'propietarioId': mascota.propietarioId,
+        if (veterinario?.usuarioId != null)
+          'veterinarioId': veterinario!.usuarioId!,
+      };
+      final uri = Uri(path: '/consultas/nueva', queryParameters: queryParameters);
+      context.push(uri.toString(), extra: turno.mascotaId);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo iniciar la atención: $e')),
       );
     }
   }
@@ -301,12 +336,20 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     );
   }
 
+  static const int _horaInicioComercial = 7;
+  static const int _horaFinComercial = 21;
+
   Widget _buildVistaDiaria(DateTime fecha, List<Turno> turnos, _Rango rango) {
     final grupos = groupTurnosByHora(fecha, turnos);
+    final horas = List<int>.generate(
+      _horaFinComercial - _horaInicioComercial + 1,
+      (index) => _horaInicioComercial + index,
+    );
     return ListView.builder(
       key: const Key('lista_vista_diaria'),
-      itemCount: 24,
-      itemBuilder: (context, hora) {
+      itemCount: horas.length,
+      itemBuilder: (context, index) {
+        final hora = horas[index];
         final turnosHora = grupos[hora] ?? const <Turno>[];
         return ListTile(
           key: Key('franja_hora_$hora'),
@@ -395,6 +438,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   Widget _buildTurnoCard(Turno turno) {
     return _TurnoCard(
       turno: turno,
+      onIniciarAtencion: () => _iniciarAtencion(turno),
       onCancelar: () => _cancelarTurno(turno),
       onMarcarAusente: () => _marcarAusente(turno),
     );
@@ -407,11 +451,13 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
 class _TurnoCard extends ConsumerWidget {
   const _TurnoCard({
     required this.turno,
+    required this.onIniciarAtencion,
     required this.onCancelar,
     required this.onMarcarAusente,
   });
 
   final Turno turno;
+  final VoidCallback onIniciarAtencion;
   final VoidCallback onCancelar;
   final VoidCallback onMarcarAusente;
 
@@ -422,6 +468,45 @@ class _TurnoCard extends ConsumerWidget {
         TurnoEstado.cancelado => ChipType.error,
         TurnoEstado.ausente => ChipType.error,
       };
+
+  Future<void> _recordarPorWhatsApp(BuildContext context, WidgetRef ref) async {
+    final mascota = ref.read(mascotaByIdProvider(turno.mascotaId)).valueOrNull ??
+        await ref.read(mascotaByIdProvider(turno.mascotaId).future);
+    final propietario = mascota == null
+        ? null
+        : (ref
+                .read(getPropietarioByIdProvider(mascota.propietarioId))
+                .valueOrNull ??
+            await ref.read(
+              getPropietarioByIdProvider(mascota.propietarioId).future,
+            ));
+
+    final alerta = Alerta(
+      clave: 'turno:${turno.id}',
+      tipo: TipoAlerta.turno,
+      mascotaId: turno.mascotaId,
+      mascotaNombre: mascota?.nombre ?? turno.mascotaId,
+      propietarioId: mascota?.propietarioId ?? '',
+      propietarioNombre: propietario == null
+          ? 'cliente'
+          : '${propietario.nombre} ${propietario.apellido}'.trim(),
+      fechaEvento: turno.fechaHoraInicio,
+      motivo: turno.motivo,
+      telefonoRaw: propietario?.telefono ?? '',
+    );
+
+    final ok = await ref.read(abrirWhatsAppUseCaseProvider).call(alerta);
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo abrir WhatsApp. Verificá el teléfono del cliente.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -437,7 +522,26 @@ class _TurnoCard extends ConsumerWidget {
     final puedeCancelarse = turno.estado.canTransitionTo(TurnoEstado.cancelado);
     final puedeMarcarseAusente =
         turno.estado.canTransitionTo(TurnoEstado.ausente);
+    final puedeIniciarAtencion = turno.estado == TurnoEstado.pendiente ||
+        turno.estado == TurnoEstado.confirmado;
+    final puedeRecordar = turno.estado == TurnoEstado.pendiente ||
+        turno.estado == TurnoEstado.confirmado;
     final acciones = <Widget>[
+      if (puedeRecordar)
+        IconButton(
+          key: Key('btn_recordar_whatsapp_${turno.id}'),
+          tooltip: 'Recordar por WhatsApp',
+          icon: const Icon(Icons.chat),
+          onPressed: () => _recordarPorWhatsApp(context, ref),
+        ),
+      if (puedeIniciarAtencion)
+        IconButton(
+          key: Key('btn_iniciar_atencion_${turno.id}'),
+          tooltip: 'Iniciar atenci�n',
+          color: Theme.of(context).colorScheme.primary,
+          icon: const Icon(Icons.play_circle_outline),
+          onPressed: onIniciarAtencion,
+        ),
       if (puedeMarcarseAusente)
         IconButton(
           key: Key('btn_marcar_ausente_${turno.id}'),
@@ -490,9 +594,12 @@ class _TurnoCard extends ConsumerWidget {
                 ],
               ),
               if (acciones.isNotEmpty)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: acciones,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    children: acciones,
+                  ),
                 ),
             ],
           ),

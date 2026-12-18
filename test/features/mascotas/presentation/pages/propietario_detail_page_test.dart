@@ -480,6 +480,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap the ListTile
+      await tester.ensureVisible(find.byType(ListTile));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(ListTile));
       await tester.pumpAndSettle();
 

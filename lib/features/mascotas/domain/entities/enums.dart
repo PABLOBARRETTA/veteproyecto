@@ -59,3 +59,34 @@ extension SexoExtension on Sexo {
     }
   }
 }
+
+/// Condición frente al IVA de un propietario (cliente).
+enum CondicionIva {
+  /// Consumidor final
+  consumidorFinal,
+
+  /// Responsable inscripto
+  responsableInscripto,
+
+  /// Monotributo
+  monotributo,
+
+  /// Exento
+  exento,
+}
+
+/// Extension to get display names for CondicionIva enum.
+extension CondicionIvaExtension on CondicionIva {
+  String get displayName {
+    switch (this) {
+      case CondicionIva.consumidorFinal:
+        return 'Consumidor Final';
+      case CondicionIva.responsableInscripto:
+        return 'Responsable Inscripto';
+      case CondicionIva.monotributo:
+        return 'Monotributo';
+      case CondicionIva.exento:
+        return 'Exento';
+    }
+  }
+}

@@ -6,6 +6,7 @@ import 'package:veteproyecto/core/providers/supabase_provider.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/lista_espera_estado.dart';
+import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
 import 'package:veteproyecto/features/turnos/domain/exceptions/turno_exceptions.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/turno_estado.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
@@ -66,25 +67,10 @@ Future<void> _setearHora(
   String minute,
 ) async {
   await _tap(tester, find.byKey(fieldKey));
-  final keyboardToggle = find.descendant(
-    of: find.byType(TimePickerDialog),
-    matching: find.byIcon(Icons.keyboard_outlined),
-  );
-  await _tap(tester, keyboardToggle);
-  final textFields = find.descendant(
-    of: find.byType(TimePickerDialog),
-    matching: find.byType(TextFormField),
-  );
-  await tester.enterText(textFields.at(0), hour);
-  await tester.enterText(textFields.at(1), minute);
-  final amButton = find.descendant(
-    of: find.byType(TimePickerDialog),
-    matching: find.text('AM'),
-  );
-  if (amButton.evaluate().isNotEmpty) {
-    await _tap(tester, amButton.first);
-  }
-  await _tap(tester, find.text('OK'));
+  final opcion = find.byKey(Key(
+    'time_slot_option_${hour.padLeft(2, '0')}_${minute.padLeft(2, '0')}',
+  ));
+  await _tap(tester, opcion);
 }
 
 Future<void> _completarFormulario(
@@ -153,6 +139,19 @@ void main() {
         overrides: [
           ...sesionOverridesAdmin(),
           supabaseClientProvider.overrideWithValue(backend.client),
+          // Fuente del dropdown: en Variante A sale de usuarios (rol
+          // veterinario) mapeados a su perfil. El foco de este E2E es el flujo
+          // de turnos, así que fijamos el veterinario directamente.
+          veterinariosActivosDesdeUsuariosProvider.overrideWith(
+            (ref) async => [
+              Veterinario(
+                id: _veterinarioId,
+                nombre: _veterinarioNombre,
+                activo: true,
+                fechaAlta: DateTime(2026, 1, 1),
+              ),
+            ],
+          ),
           promocionesPollingIntervalProvider.overrideWithValue(
             const Duration(milliseconds: 200),
           ),

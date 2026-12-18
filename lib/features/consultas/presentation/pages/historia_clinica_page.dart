@@ -8,9 +8,12 @@ import 'package:veteproyecto/features/consultas/application/state/historia_clini
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/utils/veterinario_nombre.dart';
 import 'package:veteproyecto/features/consultas/presentation/widgets/timeline_entry_card.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 class HistoriaClinicaPage extends ConsumerWidget {
   final String mascotaId;
@@ -69,15 +72,21 @@ class HistoriaClinicaPage extends ConsumerWidget {
               );
             },
           ),
-          Positioned(
-            right: VeteSpacing.lg,
-            bottom: VeteSpacing.lg,
-            child: FloatingActionButton(
-              key: const Key('fab_nueva_consulta'),
-              onPressed: () =>
-                  context.push('/consultas/nueva', extra: mascotaId),
-              child: const Icon(Icons.add),
-            ),
+          Builder(
+            builder: (context) {
+              final puedeGestionar = ref.watch(puedeProvider(Permiso.historiaClinicaCrear));
+              if (!puedeGestionar) return const SizedBox.shrink();
+              return Positioned(
+                right: VeteSpacing.lg,
+                bottom: VeteSpacing.lg,
+                child: FloatingActionButton(
+                  key: const Key('fab_nueva_consulta'),
+                  onPressed: () =>
+                      context.push('/consultas/nueva', extra: mascotaId),
+                  child: const Icon(Icons.add),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -181,7 +190,15 @@ class _FiltrosBarState extends State<_FiltrosBar> {
                 ),
               ),
               const SizedBox(width: VeteSpacing.sm),
-              _ExportPdfButton(mascotaId: widget.mascotaId),
+              Consumer(
+                builder: (context, ref, _) {
+                  final puedeExportar = ref.watch(
+                    puedeProvider(Permiso.historiaClinicaExportar),
+                  );
+                  if (!puedeExportar) return const SizedBox.shrink();
+                  return _ExportPdfButton(mascotaId: widget.mascotaId);
+                },
+              ),
               if (hc.hasActiveFilters) ...[
                 const SizedBox(width: VeteSpacing.sm),
                 IconButton(
@@ -271,10 +288,12 @@ class _ExportPdfButtonState extends ConsumerState<_ExportPdfButton> {
 
       final hc = ref.read(historiaClinicaProvider(widget.mascotaId));
       final service = ref.read(historiaClinicaPdfServiceProvider);
+      final nombresVeterinarios = ref.read(nombresVeterinariosProvider);
       final bytes = await service.buildPdf(
         mascota: mascota,
         propietario: propietario,
         eventos: hc.filteredConsultas,
+        nombresVeterinarios: nombresVeterinarios,
       );
       await service.shareOrPrint(
         bytes,
@@ -354,14 +373,15 @@ class _FechaButton extends StatelessWidget {
   }
 }
 
-class _TimelineList extends StatelessWidget {
+class _TimelineList extends ConsumerWidget {
   final HistoriaClinicaState hc;
 
   const _TimelineList({required this.hc});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final items = hc.pageItems;
+    final nombresVeterinarios = ref.watch(nombresVeterinariosProvider);
     return ListView.builder(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
@@ -373,6 +393,8 @@ class _TimelineList extends StatelessWidget {
       itemCount: items.length,
       itemBuilder: (context, i) => TimelineEntryCard(
         consulta: items[i],
+        veterinarioNombre:
+            resolverNombreVeterinario(items[i], nombresVeterinarios),
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(

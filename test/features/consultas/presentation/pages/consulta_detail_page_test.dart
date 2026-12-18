@@ -10,6 +10,9 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_detail_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 
 const _validPdfUrl = 'https://example.com/adjunto.pdf';
 
@@ -60,6 +63,28 @@ Widget _buildPage(Consulta consulta, {String consultaId = 'consulta-1'}) {
   return ProviderScope(
     overrides: [
       consultaDetailProvider(consultaId).overrideWith((ref) async => consulta),
+      usuarioActualProvider.overrideWithValue(
+        Usuario(
+          id: 'vet-1',
+          nombre: 'Dr. Test',
+          email: 'vet@test.com',
+          rol: RolUsuario.veterinario,
+          activo: true,
+          fechaAlta: DateTime(2026, 1, 1),
+        ),
+      ),
+      usuariosListProvider(null).overrideWith(
+        (ref) async => [
+          Usuario(
+            id: 'vet-1',
+            nombre: 'Dr. Test',
+            email: 'vet@test.com',
+            rol: RolUsuario.veterinario,
+            activo: true,
+            fechaAlta: DateTime(2026, 1, 1),
+          ),
+        ],
+      ),
       storageMonitorProvider.overrideWithValue(_FakeStorageMonitor()),
     ],
     child: MaterialApp(

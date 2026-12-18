@@ -34,6 +34,8 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
   late final TextEditingController _iibbController;
   late final TextEditingController _stockController;
   late final TextEditingController _stockMinimoController;
+  late final FocusNode _codigoBarrasFocusNode;
+  late final FocusNode _stockFocusNode;
   DateTime? _fechaVencimiento;
 
   static final NumberFormat _formato = NumberFormat.currency(
@@ -54,6 +56,8 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
         TextEditingController(text: medicamento?.presentacion ?? '');
     _codigoBarrasController =
         TextEditingController(text: medicamento?.codigoBarras ?? '');
+    _codigoBarrasFocusNode = FocusNode();
+    _stockFocusNode = FocusNode();
     _costoNetoController = TextEditingController(
       text: _textoNumero(medicamento?.costoNeto ?? 0),
     );
@@ -74,6 +78,9 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
     _stockMinimoController =
         TextEditingController(text: '${medicamento?.stockMinimo ?? 0}');
     _fechaVencimiento = medicamento?.fechaVencimiento;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _codigoBarrasFocusNode.requestFocus();
+    });
   }
 
   @override
@@ -90,6 +97,8 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
     _iibbController.dispose();
     _stockController.dispose();
     _stockMinimoController.dispose();
+    _codigoBarrasFocusNode.dispose();
+    _stockFocusNode.dispose();
     super.dispose();
   }
 
@@ -173,7 +182,8 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
       laboratorio: _laboratorioController.text.trim(),
       presentacion: _presentacionController.text.trim(),
       codigoBarras: _codigoBarrasController.text.trim(),
-      costoNeto: widget.puedeVerCostos ? _costoNeto : (anterior?.costoNeto ?? 0),
+      costoNeto:
+          widget.puedeVerCostos ? _costoNeto : (anterior?.costoNeto ?? 0),
       porcentajeFlete: widget.puedeVerCostos
           ? _porcentajeFlete
           : (anterior?.porcentajeFlete ?? 0),
@@ -195,8 +205,10 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
             nombre: datos.nombre,
             descripcion: datos.descripcion.isEmpty ? null : datos.descripcion,
             laboratorio: datos.laboratorio.isEmpty ? null : datos.laboratorio,
-            presentacion: datos.presentacion.isEmpty ? null : datos.presentacion,
-            codigoBarras: datos.codigoBarras.isEmpty ? null : datos.codigoBarras,
+            presentacion:
+                datos.presentacion.isEmpty ? null : datos.presentacion,
+            codigoBarras:
+                datos.codigoBarras.isEmpty ? null : datos.codigoBarras,
             costoNeto: datos.costoNeto,
             porcentajeFlete: datos.porcentajeFlete,
             porcentajeGanancia: datos.porcentajeGanancia,
@@ -210,8 +222,10 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
             nombre: datos.nombre,
             descripcion: datos.descripcion.isEmpty ? null : datos.descripcion,
             laboratorio: datos.laboratorio.isEmpty ? null : datos.laboratorio,
-            presentacion: datos.presentacion.isEmpty ? null : datos.presentacion,
-            codigoBarras: datos.codigoBarras.isEmpty ? null : datos.codigoBarras,
+            presentacion:
+                datos.presentacion.isEmpty ? null : datos.presentacion,
+            codigoBarras:
+                datos.codigoBarras.isEmpty ? null : datos.codigoBarras,
             costoNeto: datos.costoNeto,
             porcentajeFlete: datos.porcentajeFlete,
             porcentajeGanancia: datos.porcentajeGanancia,
@@ -232,12 +246,20 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
     String? Function(String?)? validator,
     TextInputType? keyboardType,
     void Function(String)? onChanged,
+    FocusNode? focusNode,
+    bool autofocus = false,
+    TextInputAction? textInputAction,
+    void Function(String)? onFieldSubmitted,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         key: Key(key),
         controller: controller,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        textInputAction: textInputAction,
+        onFieldSubmitted: onFieldSubmitted,
         validator: validator,
         onChanged: onChanged,
         keyboardType: keyboardType,
@@ -273,26 +295,34 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
                   label: 'Nombre *',
                   controller: _nombreController,
                   validator: _validarNombre,
+                  textInputAction: TextInputAction.next,
                 ),
                 _campoTexto(
                   key: 'medicamento-descripcion',
                   label: 'Descripción',
                   controller: _descripcionController,
+                  textInputAction: TextInputAction.next,
                 ),
                 _campoTexto(
                   key: 'medicamento-laboratorio',
                   label: 'Laboratorio',
                   controller: _laboratorioController,
+                  textInputAction: TextInputAction.next,
                 ),
                 _campoTexto(
                   key: 'medicamento-presentacion',
                   label: 'Presentación',
                   controller: _presentacionController,
+                  textInputAction: TextInputAction.next,
                 ),
                 _campoTexto(
                   key: 'medicamento-codigo-barras',
                   label: 'Código de barras',
                   controller: _codigoBarrasController,
+                  focusNode: _codigoBarrasFocusNode,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _stockFocusNode.requestFocus(),
                 ),
                 if (widget.puedeVerCostos) ...[
                   const Divider(),
@@ -351,7 +381,8 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,7 +402,9 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
                   key: 'medicamento-stock',
                   label: 'Stock actual',
                   controller: _stockController,
+                  focusNode: _stockFocusNode,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
                   validator: (valor) => _validarEntero(valor, 'El stock'),
                 ),
                 _campoTexto(
@@ -379,6 +412,8 @@ class _MedicamentoFormDialogState extends State<MedicamentoFormDialog> {
                   label: 'Stock mínimo',
                   controller: _stockMinimoController,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _guardar(),
                   validator: (valor) =>
                       _validarEntero(valor, 'El stock mínimo'),
                 ),

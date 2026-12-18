@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens/tokens.dart';
 
-/// Card base con estilos Kanagawa.
+/// Card base con estilos puntoVet.
 ///
 /// Usa [VeteRadii.md] para borderRadius y [VeteColors.surface] para fondo.
 ///

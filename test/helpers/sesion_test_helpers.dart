@@ -37,6 +37,15 @@ class FixedSesionNotifier extends StateNotifier<SesionState>
   void logout() {}
 
   @override
+  void iniciarRecuperacionPassword() {}
+
+  @override
+  void cancelarRecuperacionPassword() {}
+
+  @override
+  Future<void> cerrarSesionRecuperacion() async {}
+
+  @override
   Future<void> revalidarSesion() async {}
 }
 

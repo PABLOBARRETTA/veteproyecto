@@ -31,4 +31,17 @@ abstract interface class IUsuariosRepository {
 
   Future<void> darDeBaja(String id);
   Future<int> contarActivosPorRol(RolUsuario rol);
+
+  /// Aprovisiona/vincula dinámicamente el perfil profesional en `veterinarios`
+  /// para un usuario con rol Veterinario.
+  ///
+  /// Si el perfil no existe lo crea; si ya existe sincroniza `nombre`, `email`
+  /// y el estado `activo` (con `fecha_baja` coherente). El vínculo se guarda
+  /// en `veterinarios.usuario_id`.
+  Future<void> aprovisionarPerfilVeterinario({
+    required String usuarioId,
+    required String nombre,
+    required String email,
+    required bool activo,
+  });
 }

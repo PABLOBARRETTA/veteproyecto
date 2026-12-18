@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/core/router/app_router.dart';
@@ -106,8 +106,6 @@ void main() {
       expect(permisoDeRuta('/agenda'), Permiso.turnosVer);
       expect(
           permisoDeRuta('/agenda/veterinarios'), Permiso.veterinariosVer);
-      expect(permisoDeRuta('/agenda/veterinarios/nuevo'),
-          Permiso.veterinariosCrear);
       expect(permisoDeRuta('/agenda/veterinarios/1/editar'),
           Permiso.veterinariosEditar);
       expect(permisoDeRuta('/recordatorios'), Permiso.recordatoriosVer);
@@ -187,11 +185,6 @@ void main() {
       );
       expect(
         resolverRedireccion(
-            location: '/mascotas/1/editar', hayUsuarios: true, usuario: recep),
-        '/sin-permisos',
-      );
-      expect(
-        resolverRedireccion(
           location: '/recordatorios/configuracion',
           hayUsuarios: true,
           usuario: recep,
@@ -213,15 +206,25 @@ void main() {
       );
     });
 
-    test('rol con permiso → null', () {
+    test('rol con permiso  null', () {
       final vet = buildUsuario(
         id: 'v',
         email: 'v@v.com',
         rol: RolUsuario.veterinario,
       );
+      final recep = buildUsuario(
+        id: 'r2',
+        email: 'r2@v.com',
+        rol: RolUsuario.recepcionista,
+      );
       expect(
         resolverRedireccion(
             location: '/mascotas/1/editar', hayUsuarios: true, usuario: vet),
+        isNull,
+      );
+      expect(
+        resolverRedireccion(
+            location: '/mascotas/1/editar', hayUsuarios: true, usuario: recep),
         isNull,
       );
       expect(
@@ -309,7 +312,7 @@ void main() {
     });
 
     testWidgets('admin ve destino Reportes en nav', (tester) async {
-      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -327,7 +330,7 @@ void main() {
     });
 
     testWidgets('veterinario ve destino Reportes en nav', (tester) async {
-      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -363,7 +366,7 @@ void main() {
     });
 
     testWidgets('admin navega a Reportes desde bottom nav', (tester) async {
-      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -375,7 +378,8 @@ void main() {
       await tester.pumpWidget(_app(container));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
-          of: find.byType(NavigationBar), matching: find.text('Reportes')));
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.insights_outlined)));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/reportes');
       expect(find.byType(ReportesPage), findsOneWidget);
@@ -396,7 +400,7 @@ void main() {
     });
 
     testWidgets('admin ve destino Usuarios en nav', (tester) async {
-      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -415,15 +419,17 @@ void main() {
 
     testWidgets('cambio de rol del usuario logueado re-evalúa la navegación '
         '(REQ-095)', (tester) async {
-      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final admin = buildUsuario(rol: RolUsuario.administrador);
       final repository = FakeUsuariosRepository(usuarios: [admin]);
+      final authRepository = FakeAuthRepository(usuario: admin);
       final notifier = buildSesionNotifier(
         iniciarSesion: FakeIniciarSesionUseCase(usuario: admin),
+        authRepository: authRepository,
         repository: repository,
         hayUsuarios: true,
       );
@@ -444,13 +450,14 @@ void main() {
         findsOneWidget,
       );
 
-      await repository.actualizar(
+      final veterinario = await repository.actualizar(
         id: admin.id,
         nombre: admin.nombre,
         email: admin.email,
         rol: RolUsuario.veterinario,
         activo: admin.activo,
       );
+      authRepository.actual = veterinario;
       await notifier.revalidarSesion();
       await tester.pumpAndSettle();
 

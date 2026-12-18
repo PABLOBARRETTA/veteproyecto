@@ -33,7 +33,9 @@ class ConsultasRepositoryImpl implements IConsultasRepository {
       'diagnostico': consulta.diagnostico,
       'tratamiento': consulta.tratamiento,
       'observaciones': consulta.observaciones,
-      'veterinario_id': consulta.veterinario,
+      'veterinario_id': consulta.veterinarioId ?? consulta.veterinario,
+      'veterinario_matricula': consulta.veterinarioMatricula,
+      'turno_id': consulta.turnoId,
       'estado': consulta.estado.name,
       'activa': consulta.activa,
       'fecha_alta': consulta.fechaAlta.toIso8601String(),
@@ -114,7 +116,9 @@ class ConsultasRepositoryImpl implements IConsultasRepository {
 
     await _supabase.from('historias_clinicas').update({
       'mascota_id': consulta.mascotaId,
-      'veterinario_id': consulta.veterinario,
+      'veterinario_id': consulta.veterinarioId ?? consulta.veterinario,
+      'veterinario_matricula': consulta.veterinarioMatricula,
+      'turno_id': consulta.turnoId,
       'fecha_atencion': consulta.fechaConsulta.toIso8601String(),
       'motivo_consulta': consulta.motivo,
       'diagnostico': consulta.diagnostico,
@@ -183,6 +187,9 @@ class ConsultasRepositoryImpl implements IConsultasRepository {
       tratamiento: json['tratamiento'] as String?,
       observaciones: json['observaciones'] as String?,
       veterinario: json['veterinario_id'] as String? ?? '',
+      veterinarioId: json['veterinario_id'] as String?,
+      veterinarioMatricula: json['veterinario_matricula'] as String?,
+      turnoId: json['turno_id'] as String?,
       adjuntos: (json['adjuntos'] as List?)?.cast<String>() ?? [],
       sintomas: json['sintomas'] as String?,
       proximaCita: json['proxima_cita'] != null

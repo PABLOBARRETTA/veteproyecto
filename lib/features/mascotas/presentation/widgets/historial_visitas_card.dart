@@ -19,6 +19,7 @@ class HistorialVisitasCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     final historialAsync =
         ref.watch(historialVisitasClienteProvider(propietarioId));
 
@@ -43,7 +44,7 @@ class HistorialVisitasCard extends ConsumerWidget {
                 child: Padding(
                   padding: EdgeInsets.all(VeteSpacing.lg),
                   child: CircularProgressIndicator(
-                    color: VeteColors.dark().accent,
+                    color: colors.accent,
                   ),
                 ),
               ),
@@ -73,6 +74,7 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return Center(
       key: const Key('historial-visitas-error'),
       child: Padding(
@@ -82,14 +84,14 @@ class _ErrorState extends StatelessWidget {
             Icon(
               Icons.error_outline,
               size: 48,
-              color: VeteColors.dark().error,
+              color: colors.error,
             ),
             SizedBox(height: VeteSpacing.sm),
             Text(
               'Error al cargar el historial de visitas',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: VeteColors.dark().error,
+                color: colors.error,
                 fontSize: 14,
               ),
             ),
@@ -111,6 +113,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return Padding(
       key: const Key('historial-visitas-empty'),
       padding: EdgeInsets.all(VeteSpacing.xl),
@@ -119,13 +122,13 @@ class _EmptyState extends StatelessWidget {
           Icon(
             Icons.history,
             size: 64,
-            color: VeteColors.dark().textSecondary,
+            color: colors.textSecondary,
           ),
           SizedBox(height: VeteSpacing.md),
           Text(
             'Sin visitas registradas',
             style: TextStyle(
-              color: VeteColors.dark().textSecondary,
+              color: colors.textSecondary,
               fontSize: 16,
             ),
           ),
@@ -142,12 +145,13 @@ class _VisitasList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: visitas.length,
       separatorBuilder: (context, index) => Divider(
-        color: VeteColors.dark().divider,
+        color: colors.divider,
         height: 1,
       ),
       itemBuilder: (context, index) => _VisitaTile(visita: visitas[index]),
@@ -209,13 +213,14 @@ class _VisitaTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return ListTile(
       key: Key('historial-visita-${visita.tipo.name}-${visita.id}'),
       onTap: () => _abrirOrigen(context),
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         _tipoIcon,
-        color: VeteColors.dark().accent,
+        color: colors.accent,
       ),
       title: Text(visita.titulo),
       subtitle: Text(

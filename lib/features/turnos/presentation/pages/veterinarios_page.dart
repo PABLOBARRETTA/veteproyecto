@@ -93,7 +93,6 @@ class _VeterinariosPageState extends ConsumerState<VeterinariosPage> {
   @override
   Widget build(BuildContext context) {
     final veterinariosAsync = ref.watch(veterinariosListProvider);
-    final puedeCrear = ref.watch(puedeProvider(Permiso.veterinariosCrear));
     final puedeEditar = ref.watch(puedeProvider(Permiso.veterinariosEditar));
     final puedeDarDeBaja =
         ref.watch(puedeProvider(Permiso.veterinariosDarDeBaja));
@@ -196,13 +195,6 @@ class _VeterinariosPageState extends ConsumerState<VeterinariosPage> {
           ),
         ],
       ),
-      floatingActionButton: puedeCrear
-          ? FloatingActionButton(
-              key: const Key('nuevo-veterinario-fab'),
-              onPressed: () => context.push('/agenda/veterinarios/nuevo'),
-              child: const Icon(Icons.add),
-            )
-          : null,
     );
   }
 }

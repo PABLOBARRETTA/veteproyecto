@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
 
-/// Dropdown contenedor: lee [veterinariosActivosProvider] y notifica la selección.
+/// Dropdown contenedor: lee [veterinariosActivosDesdeUsuariosProvider]
+/// (usuarios con rol Veterinario mapeados a su perfil) y notifica la selección.
 class VeterinarioDropdown extends ConsumerWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
@@ -17,7 +18,8 @@ class VeterinarioDropdown extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final veterinariosAsync = ref.watch(veterinariosActivosProvider);
+    final veterinariosAsync =
+        ref.watch(veterinariosActivosDesdeUsuariosProvider);
     return veterinariosAsync.when(
       loading: () => const SizedBox(
         height: 48,

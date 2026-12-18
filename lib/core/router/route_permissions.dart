@@ -35,7 +35,6 @@ Permiso? permisoDeRuta(String location) {
   // Agenda / turnos
   if (s(0) == 'agenda') {
     if (s(1) == 'veterinarios') {
-      if (s(2) == 'nuevo') return Permiso.veterinariosCrear;
       if (s(2).isNotEmpty && s(3) == 'editar') {
         return Permiso.veterinariosEditar;
       }
@@ -84,6 +83,11 @@ Permiso? permisoDeRuta(String location) {
     if (s(1).isNotEmpty && s(2) == 'editar') return Permiso.usuariosEditar;
     if (s(1).isNotEmpty) return Permiso.usuariosVer;
     return Permiso.usuariosVer;
+  }
+
+  // Configuración de la clínica
+  if (s(0) == 'configuracion') {
+    return Permiso.configuracionGestionar;
   }
 
   return null;

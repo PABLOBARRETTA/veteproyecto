@@ -85,6 +85,7 @@ void main() {
     DateTime? vence, {
     String mascotaId = 'm1',
     bool activa = true,
+    String? producto,
   }) {
     final consulta = Consulta.create(
       mascotaId: mascotaId,
@@ -92,6 +93,7 @@ void main() {
       motivo: 'Desparasitación',
       veterinario: 'Dr. García',
       tipoEvento: TipoEvento.desparasitacion,
+      productoDesparasitante: producto,
       fechaVencimientoDesparasitacion: vence,
     );
     return activa ? consulta : consulta.copyWith(activa: false);
@@ -450,6 +452,28 @@ void main() {
 
       expect(alertas, hasLength(1));
       expect(alertas.single.fechaEvento, segunda);
+    });
+
+    test('agrupa por producto y no silencia refuerzos distintos', () {
+      final bravecto = now.add(const Duration(days: 10));
+      final milbemax = now.add(const Duration(days: 12));
+
+      final alertas = calcular(
+        consultas: [
+          desparasitacion(bravecto, producto: 'Bravecto'),
+          desparasitacion(milbemax, producto: 'Milbemax'),
+        ],
+      );
+
+      expect(alertas, hasLength(2));
+      expect(
+        alertas.any((a) => a.motivo.contains('Bravecto')),
+        isTrue,
+      );
+      expect(
+        alertas.any((a) => a.motivo.contains('Milbemax')),
+        isTrue,
+      );
     });
   });
 

@@ -37,14 +37,15 @@ class VeteAppBar extends StatelessWidget implements PreferredSizeWidget {
     final colors = Theme.of(context).extension<VeteColors>()!;
 
     return AppBar(
-      backgroundColor: backgroundColor ?? colors.surface,
+      backgroundColor: backgroundColor ?? colors.primary,
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showLogo) ...[
             Image.asset(
-              'assets/images/logo_veterinaria.png',
-              height: 28,
+              'assets/images/logovet.png',
+              height: 48,
+              fit: BoxFit.contain,
             ),
             const SizedBox(width: VeteSpacing.md),
           ],

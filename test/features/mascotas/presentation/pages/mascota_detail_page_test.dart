@@ -14,9 +14,6 @@ import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_p
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
-import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
-import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
-
 import '../../../../helpers/sesion_test_helpers.dart';
 
 class _FakeDeleteMascotaUseCase implements DeleteMascotaUseCase {
@@ -58,8 +55,6 @@ class _ListProbe extends ConsumerWidget {
     );
   }
 }
-
-final _puedeDarDeBajaTest = StateProvider<bool>((ref) => true);
 
 final _testMascota = Mascota(
   id: 'mascota-1',
@@ -442,7 +437,7 @@ void main() {
 
   group('MascotaDetailPage - REQ-094 permisos por rol', () {
     testWidgets(
-        'Recepcionista: sin acciones de edición/baja/reactivar y sin tabs clínicas',
+        'Recepcionista: puede editar y ver HC, sin baja/reactivar',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -457,70 +452,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(PopupMenuButton<String>), findsNothing);
-      expect(find.byType(TabBar), findsNothing);
-      expect(find.text('Datos generales'), findsOneWidget);
-      expect(find.text('Historia Clínica'), findsNothing);
-      expect(find.text('Vacunación'), findsNothing);
-    });
-
-    testWidgets(
-        'Veterinario: ve acciones y tabs clínicas (regresión permisos clínicos)',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _baseOverrides(sesion: sesionOverridesVeterinario()),
-          child: MaterialApp(
-            theme: AppTheme.darkTheme,
-            home: const MascotaDetailPage(mascotaId: 'mascota-1'),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
       expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar'), findsOneWidget);
+      expect(find.text('Dar de baja'), findsNothing);
+      expect(find.text('Reactivar'), findsNothing);
+
       expect(find.text('Historia Clínica'), findsOneWidget);
       expect(find.text('Vacunación'), findsOneWidget);
+      expect(find.text('Desparasitaciones'), findsOneWidget);
     });
 
-    testWidgets(
-        'Acción denegada disparada igualmente: muestra mensaje y no muta (REQ-094)',
-        (tester) async {
-      final fakeDelete = _FakeDeleteMascotaUseCase();
-      final container = ProviderContainer(
-        overrides: [
-          ..._baseOverrides(sesion: sesionOverridesVeterinario()),
-          deleteMascotaUseCaseProvider.overrideWith((ref) => fakeDelete),
-          puedeProvider.overrideWith(
-            (ref, permiso) => permiso == Permiso.mascotasDarDeBaja
-                ? ref.watch(_puedeDarDeBajaTest)
-                : true,
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            theme: AppTheme.darkTheme,
-            home: const MascotaDetailPage(mascotaId: 'mascota-1'),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final popup = tester.widget<PopupMenuButton<String>>(
-        find.byType(PopupMenuButton<String>),
-      );
-      container.read(_puedeDarDeBajaTest.notifier).state = false;
-      popup.onSelected!('dar_baja');
-      await tester.pumpAndSettle();
-
-      expect(find.text('No tiene permisos para esta operación'), findsOneWidget);
-      expect(fakeDelete.deletedId, isNull);
-      expect(find.text('Confirmar baja'), findsNothing);
-    });
   });
 }

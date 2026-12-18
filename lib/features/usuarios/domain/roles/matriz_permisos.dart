@@ -40,6 +40,8 @@ abstract final class MatrizPermisos {
       Permiso.clientesEditar,
       Permiso.mascotasVer,
       Permiso.mascotasCrear,
+      Permiso.mascotasEditar,
+      Permiso.historiaClinicaVer,
       Permiso.turnosVer,
       Permiso.turnosCrear,
       Permiso.turnosReprogramar,

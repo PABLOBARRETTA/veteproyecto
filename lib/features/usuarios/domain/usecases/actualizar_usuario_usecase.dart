@@ -65,7 +65,7 @@ class ActualizarUsuarioUseCase {
       }
     }
 
-    return _repository.actualizar(
+    final actualizado = await _repository.actualizar(
       id: id,
       nombre: nombreNormalizado,
       email: emailNormalizado,
@@ -74,5 +74,16 @@ class ActualizarUsuarioUseCase {
       fechaBaja: nuevoActivo ? actual.fechaBaja : DateTime.now(),
       nuevaPassword: (nuevaPassword != null && nuevaPassword.isNotEmpty) ? nuevaPassword : null,
     );
+
+    if (nuevoRol == RolUsuario.veterinario) {
+      await _repository.aprovisionarPerfilVeterinario(
+        usuarioId: actualizado.id,
+        nombre: actualizado.nombre,
+        email: actualizado.email,
+        activo: actualizado.activo,
+      );
+    }
+
+    return actualizado;
   }
 }

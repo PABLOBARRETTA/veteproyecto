@@ -3,6 +3,7 @@ import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dar
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/models/dosis_vacuna.dart';
 import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
+import 'package:veteproyecto/features/consultas/domain/usecases/seleccionar_vigentes_sanitarios.dart';
 
 /// Construye el carnet de vacunación de una mascota a partir de sus consultas
 class ConstruirCarnetVacunacionUseCase {
@@ -18,25 +19,20 @@ class ConstruirCarnetVacunacionUseCase {
     required DateTime now,
     required int diasAnticipacion,
   }) {
-    final ultimasPorVacuna = <String, Consulta>{};
-
-    for (final consulta in consultas) {
-      if (!consulta.activa) continue;
-      if (consulta.tipoEvento != TipoEvento.vacunacion) continue;
-
-      final clave = _normalizar(_nombreDe(consulta));
-      final actual = ultimasPorVacuna[clave];
-      if (actual == null || _esMasReciente(consulta, actual)) {
-        ultimasPorVacuna[clave] = consulta;
-      }
-    }
+    final vigentes = seleccionarVigentesSanitarios(
+      consultas: consultas,
+      tipo: TipoEvento.vacunacion,
+      nombreDe: _nombreDe,
+      fechaVencimientoDe: (consulta) => consulta.fechaVencimientoVacuna,
+    );
 
     final aplicadas = <DosisVacuna>[];
     final proximas = <DosisVacuna>[];
     final vencidas = <DosisVacuna>[];
     final sinFecha = <DosisVacuna>[];
 
-    for (final consulta in ultimasPorVacuna.values) {
+    for (final vigente in vigentes) {
+      final consulta = vigente.consulta;
       final proximaDosis = consulta.fechaVencimientoVacuna;
       final estado = _calcularEstado(
         proximaDosis: proximaDosis,
@@ -45,7 +41,8 @@ class ConstruirCarnetVacunacionUseCase {
       );
 
       final dosis = DosisVacuna(
-        nombre: _nombreDe(consulta),
+        nombre: vigente.nombre,
+        clave: vigente.clave,
         fechaAplicacion: consulta.fechaConsulta,
         proximaDosis: proximaDosis,
         estado: estado,
@@ -83,14 +80,6 @@ class ConstruirCarnetVacunacionUseCase {
       return nombre;
     }
     return consulta.motivo.trim();
-  }
-
-  String _normalizar(String nombre) => nombre.toLowerCase();
-
-  bool _esMasReciente(Consulta candidata, Consulta actual) {
-    final porFecha = candidata.fechaConsulta.compareTo(actual.fechaConsulta);
-    if (porFecha != 0) return porFecha > 0;
-    return candidata.fechaAlta.isAfter(actual.fechaAlta);
   }
 
   void _ordenarPorFechaDesc(List<DosisVacuna> dosis) {

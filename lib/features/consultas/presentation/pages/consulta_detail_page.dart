@@ -5,11 +5,17 @@ import 'package:veteproyecto/core/presentation/widgets/vete_file_picker.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_card.dart';
+import 'package:veteproyecto/features/cobros/presentation/pages/cobro_page.dart';
+import 'package:veteproyecto/features/cobros/presentation/utils/conceptos_cobro.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
+import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/utils/veterinario_nombre.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 /// Vista de solo lectura de una consulta (REQ-017).
 class ConsultaDetailPage extends ConsumerWidget {
@@ -28,6 +34,7 @@ class ConsultaDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final consultaAsync = ref.watch(consultaDetailProvider(consultaId));
+    final nombresVeterinarios = ref.watch(nombresVeterinariosProvider);
 
     return Scaffold(
       appBar: const VeteAppBar(title: 'Detalle de Consulta'),
@@ -40,6 +47,8 @@ class ConsultaDetailPage extends ConsumerWidget {
           }
           return _ConsultaDetailBody(
             consulta: consulta,
+            veterinarioNombre:
+                resolverNombreVeterinario(consulta, nombresVeterinarios),
             formatDate: _formatDate,
           );
         },
@@ -50,9 +59,14 @@ class ConsultaDetailPage extends ConsumerWidget {
 
 class _ConsultaDetailBody extends StatelessWidget {
   final Consulta consulta;
+  final String veterinarioNombre;
   final String Function(DateTime) formatDate;
 
-  const _ConsultaDetailBody({required this.consulta, required this.formatDate});
+  const _ConsultaDetailBody({
+    required this.consulta,
+    required this.veterinarioNombre,
+    required this.formatDate,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -95,8 +109,16 @@ class _ConsultaDetailBody extends StatelessWidget {
                 const SizedBox(height: VeteSpacing.md),
                 _Field(
                   label: 'Veterinario a Cargo',
-                  value: consulta.veterinario,
+                  value: veterinarioNombre,
                 ),
+                if (consulta.veterinarioMatricula != null &&
+                    consulta.veterinarioMatricula!.trim().isNotEmpty) ...[
+                  const SizedBox(height: VeteSpacing.md),
+                  _Field(
+                    label: 'Matrícula',
+                    value: consulta.veterinarioMatricula!.trim(),
+                  ),
+                ],
               ],
             ),
           ),
@@ -130,6 +152,13 @@ class _ConsultaDetailBody extends StatelessWidget {
               ],
             ),
           ),
+          if (consulta.tipoEvento != TipoEvento.consultaGeneral) ...[
+            const SizedBox(height: VeteSpacing.lg),
+            _EventoCondicionalCard(
+              consulta: consulta,
+              formatDate: formatDate,
+            ),
+          ],
           const SizedBox(height: VeteSpacing.lg),
           VeteCard(
             padding: const EdgeInsets.all(VeteSpacing.lg),
@@ -166,21 +195,126 @@ class _ConsultaDetailBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VeteSpacing.xl),
-          ElevatedButton.icon(
-            key: const Key('btn_editar'),
-            icon: const Icon(Icons.edit),
-            label: const Text('Editar'),
+          FilledButton.icon(
+            key: const Key('btn_cobrar_consulta'),
+            icon: const Icon(Icons.payments_outlined),
+            label: const Text('Cobrar Consulta'),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => ConsultaFormPage(
+                  builder: (_) => CobroPage(
                     mascotaId: consulta.mascotaId,
-                    existingConsulta: consulta,
+                    consultaId: consulta.id,
+                    titulo: 'Cobro de consulta',
+                    conceptosIniciales: conceptosDesdeConsulta(consulta),
                   ),
                 ),
               );
             },
           ),
+          Builder(
+            builder: (context) {
+              return Consumer(
+                builder: (context, ref, _) {
+                  final puedeEditar = ref.watch(puedeProvider(Permiso.historiaClinicaEditar));
+                  if (!puedeEditar) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: VeteSpacing.md),
+                    child: ElevatedButton.icon(
+                      key: const Key('btn_editar'),
+                      icon: const Icon(Icons.edit),
+                      label: const Text('Editar'),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ConsultaFormPage(
+                              mascotaId: consulta.mascotaId,
+                              existingConsulta: consulta,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Campos condicionales según el tipo de evento clínico.
+class _EventoCondicionalCard extends StatelessWidget {
+  final Consulta consulta;
+  final String Function(DateTime) formatDate;
+
+  const _EventoCondicionalCard({
+    required this.consulta,
+    required this.formatDate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fields = <Widget>[];
+
+    switch (consulta.tipoEvento) {
+      case TipoEvento.vacunacion:
+        fields.addAll([
+          _Field(label: 'Vacuna', value: consulta.nombreVacuna ?? '-'),
+          const SizedBox(height: VeteSpacing.md),
+          _Field(label: 'Lote', value: consulta.loteVacuna ?? '-'),
+          const SizedBox(height: VeteSpacing.md),
+          _Field(
+            label: 'Vencimiento / Próxima dosis',
+            value: consulta.fechaVencimientoVacuna != null
+                ? formatDate(consulta.fechaVencimientoVacuna!)
+                : '-',
+          ),
+        ]);
+      case TipoEvento.desparasitacion:
+        fields.addAll([
+          _Field(
+            label: 'Producto desparasitante',
+            value: consulta.productoDesparasitante ?? '-',
+          ),
+          const SizedBox(height: VeteSpacing.md),
+          _Field(
+            label: 'Refuerzo / Próxima dosis',
+            value: consulta.fechaVencimientoDesparasitacion != null
+                ? formatDate(consulta.fechaVencimientoDesparasitacion!)
+                : '-',
+          ),
+        ]);
+      case TipoEvento.cirugia:
+        fields.addAll([
+          _Field(
+            label: 'Protocolo anestésico',
+            value: consulta.protocoloAnestesia ?? '-',
+          ),
+          const SizedBox(height: VeteSpacing.md),
+          _Field(
+            label: 'Observaciones',
+            value: consulta.observaciones ?? '-',
+          ),
+        ]);
+      case TipoEvento.consultaGeneral:
+        break;
+    }
+
+    return VeteCard(
+      padding: const EdgeInsets.all(VeteSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Detalles de ${consulta.tipoEvento.label}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: VeteSpacing.md),
+          ...fields,
         ],
       ),
     );

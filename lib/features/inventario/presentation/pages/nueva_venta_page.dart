@@ -3,9 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
+import 'package:veteproyecto/features/facturacion/application/providers/facturacion_provider.dart';
+import 'package:veteproyecto/features/facturacion/domain/entities/comprobante_fiscal.dart';
+import 'package:veteproyecto/features/facturacion/domain/entities/medio_pago.dart';
 import 'package:veteproyecto/features/inventario/application/providers/inventario_provider.dart';
+import 'package:veteproyecto/features/inventario/domain/entities/factura_arca.dart';
 import 'package:veteproyecto/features/inventario/domain/entities/medicamento.dart';
 import 'package:veteproyecto/features/inventario/domain/entities/venta_item.dart';
+import 'package:veteproyecto/features/inventario/domain/services/arca_draft_builder.dart';
+import 'package:veteproyecto/features/inventario/presentation/widgets/comprobante_arca_dialog.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
@@ -34,11 +40,17 @@ class NuevaVentaPage extends ConsumerStatefulWidget {
 class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
   final _searchController = TextEditingController();
   final _observacionesController = TextEditingController();
+  final _docReceptorController = TextEditingController();
   final List<_ItemCarrito> _carrito = [];
   TextEditingController? _propietarioController;
   Propietario? _propietarioSeleccionado;
   String _query = '';
   bool _guardando = false;
+  bool _emitirArca = false;
+  MedioPago _medioPago = MedioPago.efectivo;
+  CondicionIvaReceptor _condicionIvaReceptor =
+      CondicionIvaReceptor.consumidorFinal;
+  TipoComprobanteArca? _tipoComprobanteForzado;
 
   static final NumberFormat _formato = NumberFormat.currency(
     locale: 'es_AR',
@@ -49,6 +61,7 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
   void dispose() {
     _searchController.dispose();
     _observacionesController.dispose();
+    _docReceptorController.dispose();
     super.dispose();
   }
 
@@ -73,7 +86,7 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
   String _describirPropietario(Propietario propietario) {
     final nombre = '${propietario.nombre} ${propietario.apellido}'.trim();
     final identificador = propietario.dni ?? propietario.id;
-    return '$nombre · $identificador';
+    return '$nombre - $identificador';
   }
 
   void _avisar(String mensaje) {
@@ -140,13 +153,23 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
       return;
     }
 
+    final arcaService = ref.read(arcaComprobanteServiceProvider);
+    final arcaConfig = ref.read(arcaConfigProvider);
+    if (_emitirArca && !arcaConfig.configurada) {
+      _avisar(
+        'ARCA no está configurado. Definí ARCA_CUIT_EMISOR, ARCA_PUNTO_VENTA y ARCA_BACKEND_URL.',
+      );
+      return;
+    }
+
     setState(() => _guardando = true);
+    String? ventaId;
     try {
       final propietario = _propietarioSeleccionado?.id ??
           _propietarioController?.text.trim() ??
           '';
       final observaciones = _observacionesController.text.trim();
-      final id = await ref.read(crearVentaUseCaseProvider).call(
+      ventaId = await ref.read(crearVentaUseCaseProvider).call(
             usuarioId: usuario.id,
             items: [
               for (final item in _carrito)
@@ -156,26 +179,114 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                 ),
             ],
             propietarioId: propietario.isEmpty ? null : propietario,
+            medioPago: _medioPago,
             observaciones: observaciones.isEmpty ? null : observaciones,
           );
+
+      CaeResultado? cae;
+      ComprobanteFiscalDraft? draft;
+      Object? errorArca;
+      if (_emitirArca) {
+        try {
+          final builder = ref.read(arcaDraftBuilderProvider);
+          final receptor = _propietarioSeleccionado;
+          final receptorConDoc = _conDocReceptor(receptor);
+          draft = builder.build(
+            lineas: [
+              for (final item in _carrito)
+                ArcaLineaVenta(
+                  descripcion: item.medicamento.nombre,
+                  cantidad: item.cantidad,
+                  precioUnitarioFinal: item.medicamento.precio,
+                  alicuotaIva: item.medicamento.alicuotaIva,
+                ),
+            ],
+            propietario: receptorConDoc,
+            condicionIvaReceptor: _condicionIvaReceptor,
+            tipoForzado: _tipoComprobanteForzado,
+            observaciones: observaciones.isEmpty
+                ? 'Venta $ventaId'
+                : 'Venta $ventaId - $observaciones',
+          );
+          cae = await arcaService.solicitarCae(draft);
+          try {
+            await ref.read(comprobantesRepositoryProvider).registrar(
+                  ComprobanteFiscal.desdeEmision(
+                    ventaId: ventaId,
+                    draft: draft,
+                    resultado: cae,
+                    config: arcaConfig,
+                    observaciones: observaciones.isEmpty
+                        ? null
+                        : observaciones,
+                  ),
+                );
+          } catch (_) {
+            // Persistir el comprobante no debe romper la venta ni el CAE.
+          }
+        } catch (e) {
+          errorArca = e;
+        }
+      }
+
       if (!mounted) return;
+      final lineasDialog = [
+        for (final item in _carrito)
+          (
+            nombre: item.medicamento.nombre,
+            cantidad: item.cantidad,
+            precio: item.medicamento.precio,
+            alicuota: item.medicamento.alicuotaIva,
+          ),
+      ];
       setState(() {
         _carrito.clear();
         _propietarioSeleccionado = null;
         _propietarioController?.clear();
         _observacionesController.clear();
+        _docReceptorController.clear();
+        _emitirArca = false;
+        _medioPago = MedioPago.efectivo;
       });
+
+      if (errorArca != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Venta $ventaId registrada, pero falló la emisión ARCA: ${ErrorFormatter.toUserMessage(errorArca)}',
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Venta $id registrada'),
+          content: Text(cae != null
+              ? 'Venta $ventaId registrada y factura ARCA emitida (CAE ${cae.cae})'
+              : 'Venta $ventaId registrada'),
           backgroundColor: Colors.green,
         ),
       );
+
+      if (cae != null && draft != null && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => ComprobanteArcaDialog(
+            draft: draft!,
+            resultado: cae!,
+            config: arcaConfig,
+            lineas: lineasDialog,
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
+      final prefijo = ventaId == null ? '' : 'Venta $ventaId registrada. ';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ErrorFormatter.toUserMessage(error)),
+          content: Text('$prefijo${ErrorFormatter.toUserMessage(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -184,10 +295,30 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
     }
   }
 
+  Propietario? _conDocReceptor(Propietario? p) {
+    final doc = _docReceptorController.text.trim();
+    if (doc.isEmpty) return p;
+    if (p == null) {
+      return Propietario(
+        id: 'tmp-receptor',
+        nombre: 'Consumidor',
+        apellido: 'Final',
+        dni: doc,
+        telefono: '',
+        fechaAlta: DateTime(2000),
+      );
+    }
+    if ((p.dni ?? '').trim().isEmpty) {
+      return p.copyWith(dni: doc);
+    }
+    return p;
+  }
+
   @override
   Widget build(BuildContext context) {
     final medicamentosAsync = ref.watch(medicamentosActivosProvider);
     final propietariosAsync = ref.watch(propietariosListProvider);
+    final arcaConfig = ref.watch(arcaConfigProvider);
 
     return Scaffold(
       appBar: const VeteAppBar(title: 'Nueva venta'),
@@ -198,10 +329,6 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
         data: (medicamentos) {
           final sugerencias = _sugerencias(medicamentos);
 
-          // SingleChildScrollView evita el "bottom overflowed": cuando se
-          // despliega la lista de sugerencias (180px extra), el contenido
-          // puede superar el alto disponible y antes no había forma de
-          // desplazarse para verlo completo.
           return SingleChildScrollView(
             child: Column(
               children: [
@@ -366,6 +493,93 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      DropdownButtonFormField<MedioPago>(
+                        key: const Key('venta-medio-pago'),
+                        initialValue: _medioPago,
+                        decoration: const InputDecoration(
+                          labelText: 'Medio de pago',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          for (final medio in MedioPago.values)
+                            DropdownMenuItem(
+                              value: medio,
+                              child: Text(medio.label),
+                            ),
+                        ],
+                        onChanged: (v) => setState(
+                          () => _medioPago = v ?? MedioPago.efectivo,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        key: const Key('venta-emitir-arca'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Emitir factura ARCA'),
+                        subtitle: Text(
+                          arcaConfig.configurada
+                              ? 'PV ${arcaConfig.puntoVenta.toString().padLeft(4, '0')} · CUIT ${arcaConfig.cuitEmisor} · ${arcaConfig.esHomologacion ? 'HOMOLOGACIÓN' : 'PRODUCCIÓN'}'
+                              : 'No configurado (ARCA_CUIT_EMISOR / ARCA_PUNTO_VENTA / ARCA_BACKEND_URL)',
+                        ),
+                        value: _emitirArca,
+                        onChanged: (v) => setState(() => _emitirArca = v),
+                      ),
+                      if (_emitirArca) ...[
+                        DropdownButtonFormField<CondicionIvaReceptor>(
+                          key: const Key('venta-arca-condicion-iva'),
+                          initialValue: _condicionIvaReceptor,
+                          decoration: const InputDecoration(
+                            labelText: 'Condición IVA receptor',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final c in CondicionIvaReceptor.values)
+                              DropdownMenuItem(value: c, child: Text(c.label)),
+                          ],
+                          onChanged: (v) => setState(() =>
+                              _condicionIvaReceptor =
+                                  v ?? CondicionIvaReceptor.consumidorFinal),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<TipoComprobanteArca?>(
+                          key: const Key('venta-arca-tipo-comprobante'),
+                          initialValue: _tipoComprobanteForzado,
+                          decoration: const InputDecoration(
+                            labelText: 'Tipo comprobante (auto si vacío)',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem<TipoComprobanteArca?>(
+                                value: null,
+                                child:
+                                    Text('Automático (según emisor/receptor)')),
+                            DropdownMenuItem(
+                                value: TipoComprobanteArca.facturaA,
+                                child: Text('Factura A')),
+                            DropdownMenuItem(
+                                value: TipoComprobanteArca.facturaB,
+                                child: Text('Factura B')),
+                            DropdownMenuItem(
+                                value: TipoComprobanteArca.facturaC,
+                                child: Text('Factura C')),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _tipoComprobanteForzado = v),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          key: const Key('venta-arca-doc-receptor'),
+                          controller: _docReceptorController,
+                          decoration: const InputDecoration(
+                            labelText: 'CUIT/DNI receptor (opcional, override)',
+                            border: OutlineInputBorder(),
+                            hintText:
+                                'Solo dígitos. Vacío = toma DNI del propietario / CF',
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -388,7 +602,9 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Text('Registrar venta'),
+                            : Text(_emitirArca
+                                ? 'Registrar venta y emitir ARCA'
+                                : 'Registrar venta'),
                       ),
                     ],
                   ),

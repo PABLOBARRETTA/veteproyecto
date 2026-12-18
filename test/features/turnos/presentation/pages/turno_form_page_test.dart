@@ -145,6 +145,8 @@ Widget _buildHarness({
   return ProviderScope(
     overrides: [
       veterinariosRepositoryProvider.overrideWithValue(veterinariosRepository),
+      veterinariosActivosDesdeUsuariosProvider
+          .overrideWith((ref) => veterinariosRepository.getAll()),
       mascotasListProvider.overrideWith((ref) => mascotasRepository.getAll()),
       mascotaByIdProvider
           .overrideWith((ref, id) => mascotasRepository.getById(id)),
@@ -194,9 +196,8 @@ Future<void> _confirmarFechaPorDefault(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Setea una hora exacta vía el modo de entrada por teclado del
-/// `TimePickerDialog` (evita depender de `TimeOfDay.now()`, que haría que
-/// hora inicio == hora fin si ambas se confirman con el valor por default).
+/// Setea una hora exacta seleccionándola en la grilla de franjas de atención
+/// comercial (07:00 a 21:00 cada 30 minutos).
 Future<void> _setearHora(
   WidgetTester tester,
   Key fieldKey,
@@ -208,29 +209,13 @@ Future<void> _setearHora(
   await tester.pumpAndSettle();
   await tester.tap(field);
   await tester.pumpAndSettle();
-  final keyboardToggle = find.descendant(
-    of: find.byType(TimePickerDialog),
-    matching: find.byIcon(Icons.keyboard_outlined),
-  );
-  await tester.tap(keyboardToggle);
+
+  final opcion = find.byKey(Key(
+    'time_slot_option_${hour.padLeft(2, '0')}_${minute.padLeft(2, '0')}',
+  ));
+  await tester.ensureVisible(opcion);
   await tester.pumpAndSettle();
-  final textFields = find.descendant(
-    of: find.byType(TimePickerDialog),
-    matching: find.byType(TextFormField),
-  );
-  await tester.enterText(textFields.at(0), hour);
-  await tester.enterText(textFields.at(1), minute);
-  // Fuerza AM explícitamente: el diálogo abre con TimeOfDay.now(), cuyo
-  // período depende de la hora real del reloj al correr el test.
-  final amButton = find.descendant(
-    of: find.byType(TimePickerDialog),
-    matching: find.text('AM'),
-  );
-  if (amButton.evaluate().isNotEmpty) {
-    await tester.tap(amButton.first);
-    await tester.pumpAndSettle();
-  }
-  await tester.tap(find.text('OK'));
+  await tester.tap(opcion);
   await tester.pumpAndSettle();
 }
 
@@ -275,7 +260,7 @@ Future<void> _completarFormularioCreacion(
 void main() {
   group('TurnoFormPage — modo creación', () {
     testWidgets(
-        'dropdown de veterinario se puebla desde veterinariosActivosProvider',
+        'dropdown de veterinario se puebla desde los usuarios veterinarios',
         (tester) async {
       await tester.pumpWidget(_buildHarness(
         turnosRepository: _FakeTurnosRepository(),
@@ -506,11 +491,8 @@ void main() {
       // precargada desde `existingTurno` en `initState`, no hace falta
       // reconfirmarla (la edición de fecha ya está cubierta por el test de
       // "selectores de fecha y hora" en modo creación). horaInicio queda en
-      // su valor precargado (9:00, AM) y solo horaFin se reprograma a
-      // 11:00 AM vía el modo de entrada por teclado del `TimePickerDialog`
-      // (el entorno de test usa formato 12 horas por default — un valor
-      // como '16' sería inválido para ese formato y dejaría el diálogo
-      // abierto sin cerrar, bloqueando los taps siguientes).
+      // su valor precargado (9:00) y solo horaFin se reprograma a 11:00
+      // seleccionándola en la grilla de franjas de atención comercial.
       await _setearHora(tester, const Key('time_slot_picker_fin'), '11', '00');
 
       await _tapGuardar(tester);

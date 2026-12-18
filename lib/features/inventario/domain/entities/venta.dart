@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:veteproyecto/features/facturacion/domain/entities/medio_pago.dart';
 import 'package:veteproyecto/features/inventario/domain/entities/estado_venta.dart';
 import 'package:veteproyecto/features/inventario/domain/entities/venta_item.dart';
 
@@ -10,6 +11,7 @@ class Venta {
   final DateTime fechaVenta;
   final double total;
   final EstadoVenta estado;
+  final MedioPago medioPago;
   final String? observaciones;
   final List<VentaItem> items;
 
@@ -20,6 +22,7 @@ class Venta {
     required this.fechaVenta,
     this.total = 0,
     this.estado = EstadoVenta.completada,
+    this.medioPago = MedioPago.efectivo,
     this.observaciones,
     this.items = const [],
   });
@@ -28,6 +31,7 @@ class Venta {
     String? propietarioId,
     required String usuarioId,
     List<VentaItem> items = const [],
+    MedioPago medioPago = MedioPago.efectivo,
     String? observaciones,
   }) {
     return Venta(
@@ -35,17 +39,19 @@ class Venta {
       usuarioId: usuarioId,
       fechaVenta: DateTime.now(),
       items: items,
+      medioPago: medioPago,
       observaciones: observaciones,
     );
   }
 
-  Venta copyWith({String? id}) => Venta(
+  Venta copyWith({String? id, MedioPago? medioPago}) => Venta(
         id: id ?? this.id,
         propietarioId: propietarioId,
         usuarioId: usuarioId,
         fechaVenta: fechaVenta,
         total: total,
         estado: estado,
+        medioPago: medioPago ?? this.medioPago,
         observaciones: observaciones,
         items: items,
       );
@@ -60,6 +66,7 @@ class Venta {
         other.fechaVenta == fechaVenta &&
         other.total == total &&
         other.estado == estado &&
+        other.medioPago == medioPago &&
         other.observaciones == observaciones &&
         _mismosItems(other.items);
   }
@@ -72,6 +79,7 @@ class Venta {
         fechaVenta,
         total,
         estado,
+        medioPago,
         observaciones,
         Object.hashAll(items),
       );
@@ -79,7 +87,7 @@ class Venta {
   @override
   String toString() =>
       'Venta(id: $id, usuarioId: $usuarioId, propietarioId: $propietarioId, '
-      'total: $total, estado: $estado, items: $items)';
+      'total: $total, estado: $estado, medioPago: $medioPago, items: $items)';
 
   bool _mismosItems(List<VentaItem> otros) {
     if (items.length != otros.length) return false;

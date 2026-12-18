@@ -8,6 +8,7 @@ const bool isDevelopment = bool.fromEnvironment('DEVELOPMENT', defaultValue: tru
 Future<void> openHiveDatabase() async {
   await Hive.initFlutter();
   await Hive.openBox<Map>('recordatorios');
+  await Hive.openBox<Map>('configuracion');
 
   Hive.registerAdapter(ListaEsperaEntryCollectionAdapter());
 

@@ -8,6 +8,7 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.
 import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
+import 'package:veteproyecto/features/consultas/presentation/extensions/tipo_evento_x.dart';
 import 'package:veteproyecto/features/consultas/presentation/widgets/estado_dosis_badge.dart';
 
 class TimelineEntryCard extends StatelessWidget {
@@ -21,6 +22,10 @@ class TimelineEntryCard extends StatelessWidget {
   final Consulta consulta;
   final VoidCallback onTap;
 
+  /// Nombre legible del veterinario resuelto por el contenedor. Si es null cae
+  /// al valor almacenado en [Consulta.veterinario] para mantener compatibilidad.
+  final String? veterinarioNombre;
+
   /// Fecha de referencia para calcular el estado de la dosis. Inyectable en
   /// tests; en producción se usa [DateTime.now].
   final DateTime? now;
@@ -32,6 +37,7 @@ class TimelineEntryCard extends StatelessWidget {
     super.key,
     required this.consulta,
     required this.onTap,
+    this.veterinarioNombre,
     this.now,
     this.diasAnticipacion = diasAnticipacionDefault,
   });
@@ -129,7 +135,7 @@ class TimelineEntryCard extends StatelessWidget {
               ],
             ),
             Text(
-              consulta.veterinario,
+              veterinarioNombre ?? consulta.veterinario,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (consulta.diagnostico != null) ...[

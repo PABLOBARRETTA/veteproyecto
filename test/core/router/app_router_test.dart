@@ -126,19 +126,15 @@ void main() {
       expect(match.fullPath, '/agenda');
     });
 
-    test('resuelve /agenda/veterinarios y sus formularios', () {
+    test('resuelve /agenda/veterinarios y su formulario de edición', () {
       final router = _plainRouter();
       final listado =
           router.configuration.findMatch(Uri.parse('/agenda/veterinarios'));
-      final nuevo = router.configuration
-          .findMatch(Uri.parse('/agenda/veterinarios/nuevo'));
       final editar = router.configuration
           .findMatch(Uri.parse('/agenda/veterinarios/abc-123/editar'));
 
       expect(listado.error, isNull);
       expect(listado.fullPath, '/agenda/veterinarios');
-      expect(nuevo.error, isNull);
-      expect(nuevo.fullPath, '/agenda/veterinarios/nuevo');
       expect(editar.error, isNull);
       expect(editar.fullPath, '/agenda/veterinarios/:id/editar');
       expect(editar.pathParameters['id'], 'abc-123');
@@ -187,7 +183,7 @@ void main() {
 
   group('appRouter — navegación shell (admin)', () {
     testWidgets('navega a Agenda desde bottom nav', (tester) async {
-      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -209,7 +205,7 @@ void main() {
       expect(find.byType(MascotasPage), findsOneWidget);
       await tester.tap(find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Agenda'),
+        matching: find.byIcon(Icons.calendar_today),
       ));
       await tester.pumpAndSettle();
 
@@ -226,7 +222,7 @@ void main() {
     });
 
     testWidgets('navega a Reportes desde bottom nav', (tester) async {
-      tester.view.physicalSize = const Size(1100, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -248,7 +244,7 @@ void main() {
 
       await tester.tap(find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Reportes'),
+        matching: find.byIcon(Icons.insights_outlined),
       ));
       await tester.pumpAndSettle();
 
@@ -257,7 +253,7 @@ void main() {
     });
 
     testWidgets('badge de recordatorios y navegación', (tester) async {
-      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -300,7 +296,7 @@ void main() {
       );
       await tester.tap(find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Recordatorios'),
+        matching: find.byIcon(Icons.notifications_outlined),
       ));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/recordatorios');

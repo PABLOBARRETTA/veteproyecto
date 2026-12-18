@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
+import 'package:veteproyecto/features/consultas/presentation/extensions/estado_dosis_x.dart';
 
 /// Badge coloreado con el estado calculado de una dosis (REQ-041/045).
 class EstadoDosisBadge extends StatelessWidget {

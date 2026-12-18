@@ -5,6 +5,7 @@ import 'package:veteproyecto/core/ui/permisos_ui.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
+import 'package:veteproyecto/features/consultas/presentation/widgets/desparasitacion_tab.dart';
 import 'package:veteproyecto/features/consultas/presentation/widgets/vacunacion_tab.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
@@ -123,6 +124,7 @@ class MascotaDetailPage extends ConsumerWidget {
           if (puedeVerHistoriaClinica) ...const [
             Tab(text: 'Historia Clínica'),
             Tab(text: 'Vacunación'),
+            Tab(text: 'Desparasitaciones'),
           ],
         ];
         final tabViews = <Widget>[
@@ -182,6 +184,9 @@ class MascotaDetailPage extends ConsumerWidget {
             VacunacionTab(
               mascotaId: mascota.id,
             ),
+            DesparasitacionTab(
+              mascotaId: mascota.id,
+            ),
           ],
         ];
 
@@ -231,6 +236,8 @@ class MascotaDetailPage extends ConsumerWidget {
                 MascotaDetailHeader(mascota: mascota),
                 if (tabs.length > 1)
                   TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
                     tabs: tabs,
                   ),
                 Expanded(

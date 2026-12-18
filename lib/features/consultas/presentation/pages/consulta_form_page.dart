@@ -8,22 +8,37 @@ import 'package:veteproyecto/core/providers/storage_provider.dart';
 import 'package:veteproyecto/core/services/pdf_validation_service.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
+import 'package:veteproyecto/features/cobros/presentation/pages/cobro_page.dart';
+import 'package:veteproyecto/features/cobros/presentation/utils/conceptos_cobro.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/domain/extensions/consulta_status_x.dart';
+import 'package:veteproyecto/features/consultas/presentation/extensions/tipo_evento_x.dart';
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
+import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
 import 'package:veteproyecto/features/recordatorios/application/providers/recordatorios_provider.dart';
+import 'package:veteproyecto/features/turnos/application/providers/turnos_provider.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
+import 'package:veteproyecto/features/usuarios/domain/roles/matriz_permisos.dart';
 
 class ConsultaFormPage extends ConsumerStatefulWidget {
   final String mascotaId;
   final Consulta? existingConsulta;
+  final String? turnoId;
+  final String? propietarioId;
+  final String? veterinarioId;
 
   const ConsultaFormPage({
     super.key,
     required this.mascotaId,
     this.existingConsulta,
+    this.turnoId,
+    this.propietarioId,
+    this.veterinarioId,
   });
 
   @override
@@ -37,7 +52,6 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   late final TextEditingController _diagnosticoController;
   late final TextEditingController _tratamientoController;
   late final TextEditingController _observacionesController;
-  late final TextEditingController _veterinarioController;
   late final TextEditingController _nombreVacunaController;
   late final TextEditingController _loteVacunaController;
   late final TextEditingController _protocoloAnestesiaController;
@@ -53,9 +67,25 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   DateTime? _fechaVencimientoDesparasitacion;
   String? _fechaVencimientoDesparasitacionError;
   List<AttachmentFile> _adjuntos = [];
+  String? _veterinarioId;
+  String? _veterinarioNombreSeleccionado;
+  String? _veterinarioMatricula;
+  String? _propietarioId;
+  bool _veterinarioInicializado = false;
+  bool _turnoAplicado = false;
+  bool _turnoMarcadoAtendido = false;
 
   /// Delega en la matriz única del dominio (REQ-026): UI y persistencia
   /// consumen la misma regla central `ConsultaStatusX`.
+  bool get _puedeGestionarAtenciones {
+    final rol = ref.watch(usuarioActualProvider)?.rol;
+    if (rol == null) return false;
+    final permiso = _isEditMode
+        ? Permiso.historiaClinicaEditar
+        : Permiso.historiaClinicaCrear;
+    return MatrizPermisos.puede(rol, permiso);
+  }
+
   bool _isEditable(String fieldName) => _estado.isFieldEditable(fieldName);
 
   String _formatDate(DateTime date) {
@@ -78,7 +108,6 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _tratamientoController = TextEditingController(text: c?.tratamiento ?? '');
     _observacionesController =
         TextEditingController(text: c?.observaciones ?? '');
-    _veterinarioController = TextEditingController(text: c?.veterinario ?? '');
     _nombreVacunaController =
         TextEditingController(text: c?.nombreVacuna ?? '');
     _loteVacunaController = TextEditingController(text: c?.loteVacuna ?? '');
@@ -86,6 +115,11 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
         TextEditingController(text: c?.protocoloAnestesia ?? '');
     _productoDesparasitanteController =
         TextEditingController(text: c?.productoDesparasitante ?? '');
+    final vet = c?.veterinario.trim();
+    _veterinarioId = c?.veterinarioId ?? widget.veterinarioId;
+    _veterinarioNombreSeleccionado = (vet == null || vet.isEmpty) ? null : vet;
+    _veterinarioMatricula = c?.veterinarioMatricula;
+    _propietarioId = widget.propietarioId;
     _estado = c?.estado ?? ConsultaEstado.pendiente;
     _tipoEvento = c?.tipoEvento ?? TipoEvento.consultaGeneral;
     _fechaConsulta = c?.fechaConsulta ?? DateTime.now();
@@ -104,7 +138,6 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
     _diagnosticoController.dispose();
     _tratamientoController.dispose();
     _observacionesController.dispose();
-    _veterinarioController.dispose();
     _nombreVacunaController.dispose();
     _loteVacunaController.dispose();
     _protocoloAnestesiaController.dispose();
@@ -130,6 +163,62 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
         : 'Debe ser posterior a la fecha de consulta';
   }
 
+  /// Si la consulta se abre desde un turno, precarga el veterinario (UUID de
+  /// `usuarios`) y el propietario de la mascota asociados a ese turno.
+  void _aplicarDatosDeTurno() {
+    final turnoId = widget.turnoId;
+    if (turnoId == null || _isEditMode || _turnoAplicado) return;
+
+    final turnoAsync = ref.watch(turnoByIdProvider(turnoId));
+    if (turnoAsync.isLoading) return;
+    final turno = turnoAsync.valueOrNull;
+    if (turno == null) {
+      _turnoAplicado = true;
+      return;
+    }
+
+    final veterinarioAsync =
+        ref.watch(veterinarioByIdProvider(turno.veterinarioId));
+    final mascotaAsync = ref.watch(mascotaByIdProvider(turno.mascotaId));
+    if (veterinarioAsync.isLoading || mascotaAsync.isLoading) return;
+
+    _turnoAplicado = true;
+    final veterinario = veterinarioAsync.valueOrNull;
+    if (veterinario != null) {
+      _veterinarioId = veterinario.usuarioId;
+      _veterinarioNombreSeleccionado = veterinario.nombre;
+      _veterinarioMatricula = veterinario.matricula;
+    }
+    _propietarioId = mascotaAsync.valueOrNull?.propietarioId;
+  }
+
+  /// Fija el veterinario al usuario autenticado en altas nuevas.
+  /// En edición preserva el veterinario original de la consulta.
+  void _aplicarVeterinarioActual() {
+    if (_veterinarioInicializado) return;
+
+    if (_isEditMode) {
+      _veterinarioInicializado = true;
+      _veterinarioNombreSeleccionado ??= widget.existingConsulta?.veterinario;
+      _veterinarioId ??= widget.existingConsulta?.veterinarioId;
+      _veterinarioMatricula ??= widget.existingConsulta?.veterinarioMatricula;
+      return;
+    }
+
+    if (widget.turnoId != null && !_turnoAplicado) return;
+
+    final sesion = ref.watch(usuarioActualProvider);
+    if (sesion == null) return;
+
+    final perfilVet = ref.watch(veterinarioActualProvider).valueOrNull;
+    _veterinarioId = sesion.id;
+    _veterinarioNombreSeleccionado = sesion.nombre;
+    final matricula = perfilVet?.matricula?.trim();
+    _veterinarioMatricula =
+        (matricula != null && matricula.isNotEmpty) ? matricula : null;
+    _veterinarioInicializado = true;
+  }
+
   Future<List<String>> _subirAdjuntosPendientes(String consultaId) async {
     final storage = ref.read(supabaseStorageServiceProvider);
     final urls = <String>[];
@@ -149,6 +238,23 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
   }
 
   Future<void> _guardar() async {
+    final sesion = ref.read(usuarioActualProvider);
+    final rol = sesion?.rol;
+    final permiso = _isEditMode
+        ? Permiso.historiaClinicaEditar
+        : Permiso.historiaClinicaCrear;
+    if (rol == null || !MatrizPermisos.puede(rol, permiso)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Solo Veterinario o Administrador puede registrar atenciones.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final vacunaError = _validarFechaVencimientoVacuna();
@@ -160,8 +266,6 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       });
       return;
     }
-
-    
 
     // Safety gate 1: per-file PDF size limit — defense in depth, mirrors the
     // check already done at pick-time. Delega en la fuente única (REQ-027)
@@ -197,6 +301,32 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       return;
     }
 
+    final veterinarioSesion = ref.read(usuarioActualProvider);
+    final perfilVet = ref.read(veterinarioActualProvider).valueOrNull;
+    final sesionId = veterinarioSesion?.id;
+    final sesionNombre = veterinarioSesion?.nombre.trim();
+    final sesionMatricula = perfilVet?.matricula?.trim();
+
+    final veterinarioIdFinal = _isEditMode
+        ? (existing?.veterinarioId ?? _veterinarioId)
+        : (sesionId ?? _veterinarioId);
+    final veterinarioNombreFinal = _isEditMode
+        ? ((existing?.veterinario.trim().isNotEmpty == true
+                ? existing!.veterinario
+                : (_veterinarioNombreSeleccionado ?? _veterinarioId ?? ''))
+            .trim())
+        : ((sesionNombre?.isNotEmpty == true
+                ? sesionNombre
+                : (_veterinarioNombreSeleccionado ?? _veterinarioId ?? ''))!
+            .trim());
+    final matriculaFinal = _isEditMode
+        ? (existing?.veterinarioMatricula ?? _veterinarioMatricula)
+        : (sesionMatricula?.isNotEmpty == true
+            ? sesionMatricula
+            : (_veterinarioMatricula?.trim().isNotEmpty == true
+                ? _veterinarioMatricula!.trim()
+                : null));
+
     final consulta = Consulta(
       id: id,
       mascotaId: widget.mascotaId,
@@ -214,7 +344,10 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       observaciones: _observacionesController.text.trim().isEmpty
           ? null
           : _observacionesController.text.trim(),
-      veterinario: _veterinarioController.text.trim(),
+      veterinario: veterinarioNombreFinal,
+      veterinarioId: veterinarioIdFinal,
+      veterinarioMatricula: matriculaFinal?.trim().isEmpty == true ? null : matriculaFinal?.trim(),
+      turnoId: widget.turnoId ?? existing?.turnoId,
       proximaCita: _proximaCita,
       adjuntos: adjuntoUrls,
       estado: _estado,
@@ -255,7 +388,57 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
       ref.invalidate(consultasByMascotaProvider(widget.mascotaId));
       ref.invalidate(consultaDetailProvider(consulta.id));
       invalidateRecordatorios(ref.invalidate);
-      if (mounted) Navigator.of(context).pop();
+
+      final turnoId = widget.turnoId ?? existing?.turnoId;
+      if (turnoId != null && !_turnoMarcadoAtendido) {
+        try {
+          await ref.read(markTurnoAtendidoUseCaseProvider).call(turnoId);
+          _turnoMarcadoAtendido = true;
+          invalidateTurnosProviders(ref.invalidate, turnoId: turnoId);
+        } catch (_) {}
+
+      }
+      if (!mounted) return;
+
+      if (_estado == ConsultaEstado.finalizada) {
+        final generarCobro = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Consulta finalizada'),
+            content: const Text('¿Deseás generar el cobro de la consulta?'),
+            actions: [
+              TextButton(
+                key: const Key('btn_cobro_rechazar'),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Ahora no'),
+              ),
+              TextButton(
+                key: const Key('btn_cobro_aceptar'),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Generar cobro'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+
+        if (generarCobro == true) {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CobroPage(
+                mascotaId: consulta.mascotaId,
+                consultaId: consulta.id,
+                propietarioId: _propietarioId,
+                titulo: 'Cobro de consulta',
+                conceptosIniciales: conceptosDesdeConsulta(consulta),
+              ),
+            ),
+          );
+          if (!mounted) return;
+        }
+      }
+
+      Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -267,6 +450,8 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    _aplicarDatosDeTurno();
+    _aplicarVeterinarioActual();
     final colors = Theme.of(context).extension<VeteColors>()!;
 
     return Scaffold(
@@ -596,24 +781,79 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
               ),
               const SizedBox(height: VeteSpacing.lg),
               Tooltip(
-                message: 'Campo bloqueado en consultas finalizadas',
-                child: TextFormField(
-                  key: const Key('field_veterinario'),
-                  controller: _veterinarioController,
-                  enabled: _isEditable('veterinario'),
-                  decoration: const InputDecoration(
-                    labelText: 'Veterinario *',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) {
-                    final trimmed = (v ?? '').trim();
-                    if (trimmed.isEmpty) return 'El veterinario es requerido';
-                    if (trimmed.length < 2) return 'Mínimo 2 caracteres';
-                    if (trimmed.length > 100) return 'Máximo 100 caracteres';
-                    return null;
+                message: _isEditMode
+                    ? 'El veterinario original se conserva en la consulta'
+                    : 'Se asigna automáticamente el veterinario autenticado',
+                child: Builder(
+                  builder: (context) {
+                    final sesion = ref.watch(usuarioActualProvider);
+                    final nombre = _veterinarioNombreSeleccionado?.trim();
+                    final fallbackNombre = _isEditMode
+                        ? (widget.existingConsulta?.veterinario.trim() ?? '')
+                        : (sesion?.nombre.trim() ?? '');
+                    final value = (nombre != null && nombre.isNotEmpty)
+                        ? nombre
+                        : fallbackNombre;
+
+                    return DropdownButtonFormField<String>(
+                      key: const Key('field_veterinario'),
+                      initialValue: value.isEmpty ? null : value,
+                      decoration: const InputDecoration(
+                        labelText: 'Veterinario *',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: value.isEmpty
+                          ? const []
+                          : [
+                              DropdownMenuItem<String>(
+                                value: value,
+                                child: Text(value),
+                              ),
+                            ],
+                      onChanged: null,
+                      validator: (v) {
+                        final trimmed = (v ?? '').trim();
+                        if (trimmed.isEmpty) {
+                          return 'El veterinario es requerido';
+                        }
+                        return null;
+                      },
+                    );
                   },
                 ),
               ),
+              if (_propietarioId != null) ...[
+                const SizedBox(height: VeteSpacing.lg),
+                ref.watch(getPropietarioByIdProvider(_propietarioId!)).when(
+                      loading: () => const InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Propietario',
+                          border: OutlineInputBorder(),
+                        ),
+                        child: LinearProgressIndicator(),
+                      ),
+                      error: (_, __) => InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Propietario',
+                          border: OutlineInputBorder(),
+                          helperText: 'No se pudo cargar el propietario',
+                        ),
+                        child: Text(_propietarioId!),
+                      ),
+                      data: (propietario) => InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Propietario',
+                          border: OutlineInputBorder(),
+                        ),
+                        child: Text(
+                          propietario == null
+                              ? _propietarioId!
+                              : '${propietario.nombre} ${propietario.apellido}'
+                                  .trim(),
+                        ),
+                      ),
+                    ),
+              ],
               const SizedBox(height: VeteSpacing.lg),
               Tooltip(
                 message: 'Campo bloqueado en consultas finalizadas',
@@ -747,11 +987,17 @@ class _ConsultaFormPageState extends ConsumerState<ConsultaFormPage> {
                 },
               ),
               const SizedBox(height: VeteSpacing.xl),
-              ElevatedButton(
-                key: const Key('btn_guardar'),
-                onPressed: _guardar,
-                child: const Text('Guardar'),
-              ),
+              if (_puedeGestionarAtenciones)
+                ElevatedButton(
+                  key: const Key('btn_guardar'),
+                  onPressed: _guardar,
+                  child: const Text('Guardar'),
+                )
+              else
+                const Text(
+                  'Solo lectura: tu rol no puede registrar ni editar atenciones.',
+                  textAlign: TextAlign.center,
+                ),
               const SizedBox(height: VeteSpacing.md),
               OutlinedButton(
                 key: const Key('btn_cancelar'),

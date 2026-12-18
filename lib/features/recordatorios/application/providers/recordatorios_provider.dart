@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:veteproyecto/features/configuracion/application/providers/clinica_config_provider.dart';
 import 'package:veteproyecto/features/consultas/application/providers/consultas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
@@ -8,6 +9,7 @@ import 'package:veteproyecto/features/recordatorios/domain/entities/alerta.dart'
 import 'package:veteproyecto/features/recordatorios/domain/entities/configuracion_recordatorios.dart';
 import 'package:veteproyecto/features/recordatorios/domain/repositories/i_recordatorios_repository.dart';
 import 'package:veteproyecto/features/recordatorios/domain/usecases/abrir_whatsapp_usecase.dart';
+import 'package:veteproyecto/features/recordatorios/domain/usecases/construir_mensaje_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/domain/usecases/calcular_alertas_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/domain/usecases/marcar_alerta_gestionada_usecase.dart';
 import 'package:veteproyecto/features/recordatorios/infrastructure/persistence/recordatorios_dao.dart';
@@ -91,8 +93,16 @@ final whatsAppLauncherProvider = Provider<WhatsAppLauncher>((ref) {
 });
 
 /// Apertura de WhatsApp con normalización de teléfono y mensaje por tipo.
+///
+/// El pie del mensaje usa los datos reales de la clínica configurados en
+/// `configuracion` (nombre, teléfono y dirección).
 final abrirWhatsAppUseCaseProvider = Provider<AbrirWhatsAppUseCase>((ref) {
-  return AbrirWhatsAppUseCase(launcher: ref.watch(whatsAppLauncherProvider));
+  return AbrirWhatsAppUseCase(
+    launcher: ref.watch(whatsAppLauncherProvider),
+    construirMensaje: ConstruirMensajeUseCase(
+      datosClinica: ref.watch(datosClinicaProvider),
+    ),
+  );
 });
 
 /// Registro local de la alerta gestionada (REQ-006).

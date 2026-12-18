@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veteproyecto/core/providers/image_picker_provider.dart';
 import 'package:veteproyecto/core/services/image_picker_service.dart';
+import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_image_picker.dart';
 
@@ -34,6 +35,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(onImageSelected: (_) {}),
             ),
@@ -52,6 +54,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (_) {},
@@ -76,6 +79,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(onImageSelected: (_) {}),
             ),
@@ -102,6 +106,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (bytes) => capturedBytes = bytes,
@@ -131,6 +136,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (bytes) => capturedBytes = bytes,
@@ -159,6 +165,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (bytes) => capturedBytes = bytes,
@@ -193,6 +200,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(onImageSelected: (_) {}),
             ),
@@ -217,6 +225,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(
                 onImageSelected: (_) {},
@@ -245,6 +254,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(onImageSelected: (_) {}),
             ),
@@ -276,6 +286,7 @@ void main() {
             imagePickerServiceProvider.overrideWithValue(mockService),
           ],
           child: MaterialApp(
+            theme: AppTheme.darkTheme,
             home: Scaffold(
               body: VeteImagePicker(onImageSelected: (_) {}),
             ),

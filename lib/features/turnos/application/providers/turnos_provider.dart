@@ -29,6 +29,7 @@ import 'package:veteproyecto/features/turnos/infrastructure/repositories/lista_e
 import 'package:veteproyecto/features/turnos/infrastructure/repositories/turnos_repository_supabase_impl.dart';
 import 'package:veteproyecto/features/turnos/infrastructure/repositories/veterinarios_repository_supabase_impl.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 
 // Providers de repositorio: la persistencia de turnos, veterinarios y lista
 // de espera vive en Supabase.
@@ -186,6 +187,35 @@ final veterinariosActivosProvider =
   return repository.getAll(); // soloActivos: true por default
 });
 
+/// Veterinarios activos derivados de los usuarios con rol Veterinario,
+/// mapeados a su perfil profesional en `veterinarios` (por `usuario_id`).
+///
+/// Es la fuente única para el dropdown de la Agenda y de los formularios de
+/// turno/lista de espera: el alta de un veterinario se hace creando o
+/// actualizando un Usuario con rol `veterinario` (que auto-aprovisiona el
+/// perfil). Los usuarios sin perfil vinculado se omiten.
+final veterinariosActivosDesdeUsuariosProvider =
+    FutureProvider.autoDispose<List<Veterinario>>((ref) async {
+  final usuarios = await ref.watch(usuariosListProvider(null).future);
+  final perfiles = await ref
+      .watch(veterinariosRepositoryProvider)
+      .getAll(soloActivos: false);
+
+  final perfilPorUsuario = <String, Veterinario>{
+    for (final perfil in perfiles)
+      if (perfil.usuarioId != null) perfil.usuarioId!: perfil,
+  };
+
+  final resultado = <Veterinario>[];
+  for (final usuario in usuarios) {
+    if (usuario.rol != RolUsuario.veterinario || !usuario.activo) continue;
+    final perfil = perfilPorUsuario[usuario.id];
+    if (perfil == null || !perfil.activo) continue;
+    resultado.add(perfil);
+  }
+  return resultado;
+});
+
 final veterinariosListProvider =
     FutureProvider.autoDispose<List<Veterinario>>((ref) async {
   final repository = ref.watch(veterinariosRepositoryProvider);
@@ -210,6 +240,7 @@ void invalidateVeterinariosProviders(
 }) {
   invalidate(veterinariosListProvider);
   invalidate(veterinariosActivosProvider);
+  invalidate(veterinariosActivosDesdeUsuariosProvider);
   invalidate(veterinarioByIdProvider);
   if (veterinarioId != null) {
     invalidate(veterinarioByIdProvider(veterinarioId));

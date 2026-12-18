@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 class SupabaseStorageService {
   static const String adjuntosBucket = 'adjuntos_medicos';
   static const String fotosMascotasBucket = 'fotos_mascotas';
+  static const String logosClinicaBucket = 'logos_clinica';
 
   final SupabaseClient _supabase;
 
@@ -53,6 +54,24 @@ class SupabaseStorageService {
       path: path,
       bytes: bytes,
       contentType: 'image/jpeg',
+    );
+  }
+
+  /// Sube el logo de la clínica y devuelve su URL pública.
+  ///
+  /// La imagen se guarda con un nombre único para evitar servir una versión
+  /// cacheada cuando el administrador reemplaza el logo.
+  Future<String> subirLogoClinica({
+    required Uint8List bytes,
+    String contentType = 'image/jpeg',
+  }) {
+    final extension = contentType == 'image/png' ? 'png' : 'jpg';
+    final path = 'clinica/logo-${const Uuid().v4()}.$extension';
+    return subirArchivo(
+      bucket: logosClinicaBucket,
+      path: path,
+      bytes: bytes,
+      contentType: contentType,
     );
   }
 

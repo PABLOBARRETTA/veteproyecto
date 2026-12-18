@@ -32,6 +32,19 @@ void main() {
       expect(actualizado.email, 'bruno@vet.com');
       expect(actualizado.rol, RolUsuario.recepcionista);
       expect(repository.updateCount, 1);
+      expect(repository.aprovisionarCount, 0);
+    });
+
+    test('aprovisiona perfil veterinario al actualizar un usuario Veterinario',
+        () async {
+      final actualizado = await useCase(id: 'vet-1', nombre: 'Dra. Bruno');
+
+      expect(actualizado.rol, RolUsuario.veterinario);
+      expect(repository.aprovisionarCount, 1);
+      expect(repository.lastAprovisionarUsuarioId, 'vet-1');
+      expect(repository.lastAprovisionarNombre, 'Dra. Bruno');
+      expect(repository.lastAprovisionarEmail, 'vet@vet.com');
+      expect(repository.lastAprovisionarActivo, isTrue);
     });
 
     test('rechaza email duplicado de otro usuario', () async {

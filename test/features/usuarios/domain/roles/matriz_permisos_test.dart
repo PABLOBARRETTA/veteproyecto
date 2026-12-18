@@ -12,10 +12,10 @@ const Map<Permiso, List<bool>> _esperado = {
   Permiso.clientesDarDeBaja: [true, false, false],
   Permiso.mascotasVer: [true, true, true],
   Permiso.mascotasCrear: [true, true, true],
-  Permiso.mascotasEditar: [true, true, false],
+  Permiso.mascotasEditar: [true, true, true],
   Permiso.mascotasDarDeBaja: [true, true, false],
   Permiso.mascotasReactivar: [true, true, false],
-  Permiso.historiaClinicaVer: [true, true, false],
+  Permiso.historiaClinicaVer: [true, true, true],
   Permiso.historiaClinicaCrear: [true, true, false],
   Permiso.historiaClinicaEditar: [true, true, false],
   Permiso.historiaClinicaExportar: [true, true, false],
@@ -44,6 +44,7 @@ const Map<Permiso, List<bool>> _esperado = {
   Permiso.inventarioDarDeBaja: [true, false, false],
   Permiso.inventarioVerCostos: [true, false, false],
   Permiso.ventasCrear: [true, true, true],
+  Permiso.configuracionGestionar: [true, false, false],
 };
 
 const List<RolUsuario> _roles = [
@@ -54,15 +55,15 @@ const List<RolUsuario> _roles = [
 
 void main() {
   group('MatrizPermisos - REQ-091', () {
-    test('el catálogo tiene exactamente 38 permisos y la tabla los cubre', () {
-      expect(Permiso.values, hasLength(38));
+    test('el catálogo tiene exactamente 39 permisos y la tabla los cubre', () {
+      expect(Permiso.values, hasLength(39));
       expect(_esperado.keys.toSet(), Permiso.values.toSet());
     });
 
     for (var index = 0; index < _roles.length; index++) {
       final rol = _roles[index];
 
-      test('${rol.name}: matriz exhaustiva 38x1 contra REQ-091', () {
+      test('${rol.name}: matriz exhaustiva 39x1 contra REQ-091', () {
         for (final permiso in Permiso.values) {
           expect(
             MatrizPermisos.puede(rol, permiso),
@@ -91,13 +92,18 @@ void main() {
       }
     });
 
-    test('Recepcionista no accede a historia clínica ni gestiona usuarios', () {
+    test(
+        'Recepcionista accede a historia cl�nica solo en lectura y no gestiona usuarios',
+        () {
       final permisos = MatrizPermisos.de(RolUsuario.recepcionista);
 
-      expect(permisos, isNot(contains(Permiso.historiaClinicaVer)));
+      expect(permisos, contains(Permiso.historiaClinicaVer));
+      expect(permisos, isNot(contains(Permiso.historiaClinicaCrear)));
+      expect(permisos, isNot(contains(Permiso.historiaClinicaEditar)));
+      expect(permisos, isNot(contains(Permiso.historiaClinicaExportar)));
       expect(permisos, isNot(contains(Permiso.reportesVer)));
       expect(permisos, isNot(contains(Permiso.usuariosVer)));
-      expect(permisos, isNot(contains(Permiso.mascotasEditar)));
+      expect(permisos, contains(Permiso.mascotasEditar));
       expect(permisos, contains(Permiso.mascotasCrear));
     });
 
@@ -121,7 +127,8 @@ void main() {
         }
       }
       expect(
-        MatrizPermisos.puede(RolUsuario.administrador, Permiso.inventarioVerCostos),
+        MatrizPermisos.puede(
+            RolUsuario.administrador, Permiso.inventarioVerCostos),
         isTrue,
       );
     });

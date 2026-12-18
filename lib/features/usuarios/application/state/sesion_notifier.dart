@@ -11,18 +11,28 @@ class SesionState {
   final Usuario? usuario;
   final bool hayUsuarios;
 
-  const SesionState({this.usuario, required this.hayUsuarios});
+  /// Indica que se abrió un enlace de recuperación de contraseña y falta fijar
+  /// la nueva. Mientras sea `true`, el router fuerza `/restablecer-password`.
+  final bool recuperacionPassword;
+
+  const SesionState({
+    this.usuario,
+    required this.hayUsuarios,
+    this.recuperacionPassword = false,
+  });
 
   bool get autenticado => usuario != null;
 
   SesionState copyWith({
     Usuario? usuario,
     bool? hayUsuarios,
+    bool? recuperacionPassword,
     bool limpiarUsuario = false,
   }) {
     return SesionState(
       usuario: limpiarUsuario ? null : (usuario ?? this.usuario),
       hayUsuarios: hayUsuarios ?? this.hayUsuarios,
+      recuperacionPassword: recuperacionPassword ?? this.recuperacionPassword,
     );
   }
 
@@ -30,11 +40,12 @@ class SesionState {
   bool operator ==(Object other) {
     return other is SesionState &&
         other.usuario == usuario &&
-        other.hayUsuarios == hayUsuarios;
+        other.hayUsuarios == hayUsuarios &&
+        other.recuperacionPassword == recuperacionPassword;
   }
 
   @override
-  int get hashCode => Object.hash(usuario, hayUsuarios);
+  int get hashCode => Object.hash(usuario, hayUsuarios, recuperacionPassword);
 }
 
 class SesionNotifier extends StateNotifier<SesionState> {
@@ -80,7 +91,26 @@ class SesionNotifier extends StateNotifier<SesionState> {
 
   void logout() {
     unawaited(_authRepository.cerrarSesion());
-    state = state.copyWith(limpiarUsuario: true);
+    state = state.copyWith(limpiarUsuario: true, recuperacionPassword: false);
+  }
+
+  /// Marca que hay un enlace de recuperación abierto: el router debe llevar al
+  /// usuario a fijar la nueva contraseña.
+  void iniciarRecuperacionPassword() {
+    state = state.copyWith(recuperacionPassword: true);
+  }
+
+  /// Limpia el estado de recuperación sin cerrar la sesión de Supabase. Se usa
+  /// cuando llega un cierre de sesión y para desistir del flujo.
+  void cancelarRecuperacionPassword() {
+    state = state.copyWith(recuperacionPassword: false);
+  }
+
+  /// Cierra la sesión de recuperación abierta por Supabase y vuelve a un estado
+  /// limpio, listo para que el usuario inicie sesión con su nueva contraseña.
+  Future<void> cerrarSesionRecuperacion() async {
+    state = state.copyWith(limpiarUsuario: true, recuperacionPassword: false);
+    await _authRepository.cerrarSesion();
   }
 
   Future<void> revalidarSesion() async {

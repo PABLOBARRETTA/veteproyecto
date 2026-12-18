@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -8,7 +9,9 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/estado_dosis.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/configuracion/domain/entities/clinica_config.dart';
 import 'package:veteproyecto/features/consultas/domain/usecases/calcular_estado_dosis_usecase.dart';
+import 'package:veteproyecto/features/consultas/presentation/utils/veterinario_nombre.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
@@ -22,24 +25,31 @@ import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart'
 /// directamente testeable. El paso de compartir/guardar queda en
 /// [shareOrPrint], que delega en `printing` y solo se invoca desde la UI.
 class HistoriaClinicaPdfService {
-  /// Nombre de la clínica para la cabecera del documento.
-  static const String clinicName = 'Vete Proyecto';
-
   /// Reloj inyectable para tests deterministas (default: [DateTime.now]).
   final DateTime Function() now;
 
   /// Ventana de anticipación (días) para calcular el estado de dosis.
   final int diasAnticipacion;
 
+  /// Datos institucionales que encabezan el documento.
+  final ClinicaConfig clinicaConfig;
+
   final CalcularEstadoDosisUseCase _calcularEstadoDosis;
+
+  /// Descargador de bytes del logo. Inyectable para tests; por defecto usa
+  /// HTTP contra [ClinicaConfig.logoUrl].
+  final Future<Uint8List> Function(String url)? _logoLoader;
 
   HistoriaClinicaPdfService({
     DateTime Function()? now,
     this.diasAnticipacion = 30,
+    this.clinicaConfig = ClinicaConfig.porDefecto,
     CalcularEstadoDosisUseCase calcularEstadoDosis =
         const CalcularEstadoDosisUseCase(),
+    Future<Uint8List> Function(String url)? logoLoader,
   })  : now = now ?? DateTime.now,
-        _calcularEstadoDosis = calcularEstadoDosis;
+        _calcularEstadoDosis = calcularEstadoDosis,
+        _logoLoader = logoLoader;
 
   /// Genera los bytes del PDF con la ficha e historia clínica.
   ///
@@ -50,10 +60,13 @@ class HistoriaClinicaPdfService {
     required Mascota mascota,
     Propietario? propietario,
     required List<Consulta> eventos,
+    Map<String, String> nombresVeterinarios = const {},
     bool compress = true,
   }) async {
     final eventosDesc = List<Consulta>.from(eventos)
       ..sort((a, b) => b.fechaConsulta.compareTo(a.fechaConsulta));
+
+    final logo = await _cargarLogo();
 
     final doc = pw.Document(compress: compress);
     doc.addPage(
@@ -61,11 +74,11 @@ class HistoriaClinicaPdfService {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (context) => [
-          _buildHeader(),
+          _buildHeader(logo),
           pw.SizedBox(height: 16),
           _buildPacienteSection(mascota, propietario),
           pw.SizedBox(height: 12),
-          _buildEventosSection(eventosDesc),
+          _buildEventosSection(eventosDesc, nombresVeterinarios),
         ],
       ),
     );
@@ -88,11 +101,15 @@ class HistoriaClinicaPdfService {
   /// Puro y público para testear el contenido sin parsear el PDF: incluye
   /// los campos clínicos de v1 (vacuna, próxima dosis, desparasitación) y
   /// el estado de dosis calculado con [CalcularEstadoDosisUseCase].
-  List<String> detalleEvento(Consulta consulta) {
+  List<String> detalleEvento(
+    Consulta consulta, {
+    Map<String, String> nombresVeterinarios = const {},
+  }) {
     final fechaFmt = DateFormat('dd/MM/yyyy');
 
     final detalles = <String>[
-      'Veterinario: ${consulta.veterinario}',
+      'Veterinario: '
+          '${resolverNombreVeterinario(consulta, nombresVeterinarios)}',
       if (consulta.sintomas != null && consulta.sintomas!.isNotEmpty)
         'Síntomas: ${consulta.sintomas}',
       if (consulta.diagnostico != null && consulta.diagnostico!.isNotEmpty)
@@ -133,32 +150,103 @@ class HistoriaClinicaPdfService {
     );
   }
 
-  pw.Widget _buildHeader() {
+  /// Descarga el logo de la clínica si [ClinicaConfig.logoUrl] está definido.
+  ///
+  /// Devuelve `null` ante cualquier fallo (URL vacía, red caída, status no
+  /// exitoso o bytes no decodificables) para no romper la generación del PDF.
+  Future<pw.MemoryImage?> _cargarLogo() async {
+    final url = (clinicaConfig.logoUrl ?? '').trim();
+    if (url.isEmpty) return null;
+    try {
+      final loader = _logoLoader ?? _descargarLogo;
+      final bytes = await loader(url);
+      if (bytes.isEmpty) return null;
+      return pw.MemoryImage(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List> _descargarLogo(String url) async {
+    final respuesta = await http.get(Uri.parse(url));
+    if (respuesta.statusCode < 200 || respuesta.statusCode >= 300) {
+      throw http.ClientException(
+        'No se pudo descargar el logo (HTTP ${respuesta.statusCode})',
+        Uri.parse(url),
+      );
+    }
+    return respuesta.bodyBytes;
+  }
+
+  pw.Widget _buildHeader(pw.MemoryImage? logo) {
+    final contacto = _lineaContacto();
     return pw.Container(
       width: double.infinity,
       padding: const pw.EdgeInsets.all(12),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: PdfColors.grey600),
       ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Text(
-            clinicName,
-            style: pw.TextStyle(
-              fontSize: 20,
-              fontWeight: pw.FontWeight.bold,
+          if (logo != null) ...[
+            pw.Container(
+              width: 56,
+              height: 56,
+              margin: const pw.EdgeInsets.only(right: 12),
+              child: pw.Image(logo, fit: pw.BoxFit.contain),
             ),
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            'Historia Clínica - Generada el '
-            '${DateFormat('dd/MM/yyyy HH:mm').format(now())}',
-            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+          ],
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  clinicaConfig.nombre,
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                if (contacto.isNotEmpty) ...[
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    contacto,
+                    style: const pw.TextStyle(
+                      fontSize: 9,
+                      color: PdfColors.grey700,
+                    ),
+                  ),
+                ],
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Historia Clínica - Generada el '
+                  '${DateFormat('dd/MM/yyyy HH:mm').format(now())}',
+                  style: const pw.TextStyle(
+                    fontSize: 10,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
+  }
+
+  String _lineaContacto() {
+    final partes = <String>[
+      if (clinicaConfig.telefono.trim().isNotEmpty)
+        'Tel. ${clinicaConfig.telefono.trim()}',
+      if ((clinicaConfig.direccion ?? '').trim().isNotEmpty)
+        clinicaConfig.direccion!.trim(),
+      if ((clinicaConfig.email ?? '').trim().isNotEmpty)
+        clinicaConfig.email!.trim(),
+      if ((clinicaConfig.cuit ?? '').trim().isNotEmpty)
+        'CUIT ${clinicaConfig.cuit!.trim()}',
+    ];
+    return partes.join(' · ');
   }
 
   pw.Widget _buildPacienteSection(Mascota mascota, Propietario? propietario) {
@@ -198,7 +286,10 @@ class HistoriaClinicaPdfService {
     );
   }
 
-  pw.Widget _buildEventosSection(List<Consulta> eventos) {
+  pw.Widget _buildEventosSection(
+    List<Consulta> eventos,
+    Map<String, String> nombresVeterinarios,
+  ) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -214,14 +305,19 @@ class HistoriaClinicaPdfService {
         if (eventos.isEmpty)
           pw.Text('Sin atenciones registradas.')
         else
-          ...eventos.map(_buildEventoCard),
+          ...eventos.map(
+            (evento) => _buildEventoCard(evento, nombresVeterinarios),
+          ),
       ],
     );
   }
 
-  pw.Widget _buildEventoCard(Consulta c) {
+  pw.Widget _buildEventoCard(
+    Consulta c,
+    Map<String, String> nombresVeterinarios,
+  ) {
     final fecha = DateFormat('dd/MM/yyyy').format(c.fechaConsulta);
-    final detalles = detalleEvento(c);
+    final detalles = detalleEvento(c, nombresVeterinarios: nombresVeterinarios);
 
     return pw.Container(
       width: double.infinity,

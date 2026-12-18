@@ -80,7 +80,8 @@ Widget _listado(List<Override> sesion) => ProviderScope(
 
 void main() {
   group('VeterinariosPage', () {
-    testWidgets('admin ve datos, acciones y FAB de alta', (tester) async {
+    testWidgets('admin ve datos y acciones, sin alta directa (Variante A)',
+        (tester) async {
       await tester.pumpWidget(_listado(sesionOverridesAdmin()));
       await tester.pumpAndSettle();
 
@@ -88,7 +89,8 @@ void main() {
       expect(find.textContaining('MP-1'), findsOneWidget);
       expect(find.byKey(const Key('editar-1')), findsOneWidget);
       expect(find.byKey(const Key('baja-1')), findsOneWidget);
-      expect(find.byKey(const Key('nuevo-veterinario-fab')), findsOneWidget);
+      // El alta se gestiona desde Usuarios (rol Veterinario), no acá.
+      expect(find.byKey(const Key('nuevo-veterinario-fab')), findsNothing);
     });
 
     testWidgets('recepcionista sólo puede consultar', (tester) async {

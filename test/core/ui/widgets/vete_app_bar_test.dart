@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:veteproyecto/core/ui/app_theme.dart';
 import 'package:veteproyecto/core/ui/widgets/vete_app_bar.dart';
 
-import '../../../helpers/widget_test_helpers.dart';
-
 void main() {
   group('VeteAppBar', () {
     testWidgets('renderiza logo cuando showLogo es true', (tester) async {
@@ -17,10 +15,15 @@ void main() {
         ),
       );
 
-      expect(
-        findImageAssetByPath('assets/images/logo_veterinaria.png'),
-        findsOneWidget,
-      );
+      final imageFinder = find.byWidgetPredicate((widget) {
+        if (widget is! Image) return false;
+        final provider = widget.image;
+        return provider is AssetImage &&
+            provider.assetName == 'assets/images/logovet.png';
+      });
+
+      expect(imageFinder, findsOneWidget);
+      expect(find.byIcon(Icons.pets), findsNothing);
     });
 
     testWidgets('NO renderiza logo cuando showLogo es false', (tester) async {
@@ -33,10 +36,8 @@ void main() {
         ),
       );
 
-      expect(
-        findImageAssetByPath('assets/images/logo_veterinaria.png'),
-        findsNothing,
-      );
+      expect(find.byType(Image), findsNothing);
+      expect(find.byIcon(Icons.pets), findsNothing);
     });
 
     testWidgets('renderiza título correctamente', (tester) async {

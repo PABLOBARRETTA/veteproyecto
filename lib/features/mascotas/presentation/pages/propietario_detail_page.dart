@@ -5,6 +5,7 @@ import 'package:veteproyecto/core/ui/permisos_ui.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
 import 'package:veteproyecto/core/utils/date_formatters.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/mascotas/domain/exceptions/propietario_exceptions.dart';
@@ -23,6 +24,7 @@ class PropietarioDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     final propietarioAsync = ref.watch(getPropietarioByIdProvider(id));
     final puedeEditarCliente = ref.watch(puedeProvider(Permiso.clientesEditar));
     final puedeDarDeBajaCliente =
@@ -107,7 +109,7 @@ class PropietarioDetailPage extends ConsumerWidget {
       body: propietarioAsync.when(
         loading: () => Center(
           child: CircularProgressIndicator(
-            color: VeteColors.dark().accent,
+            color: colors.accent,
           ),
         ),
         error: (error, stack) => _ErrorView(
@@ -319,6 +321,7 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -326,13 +329,13 @@ class _ErrorView extends StatelessWidget {
           Icon(
             Icons.error_outline,
             size: 64,
-            color: VeteColors.dark().error,
+            color: colors.error,
           ),
           SizedBox(height: VeteSpacing.lg),
           Text(
             message,
             style: TextStyle(
-              color: VeteColors.dark().error,
+              color: colors.error,
               fontSize: 16,
             ),
           ),
@@ -379,6 +382,14 @@ class _DatosPersonalesCard extends StatelessWidget {
           value: propietario.direccion ?? 'Sin datos',
         ),
         InfoRow(
+          label: 'CUIT',
+          value: propietario.cuit ?? 'Sin datos',
+        ),
+        InfoRow(
+          label: 'Condición frente al IVA',
+          value: propietario.condicionIva?.displayName ?? 'Sin datos',
+        ),
+        InfoRow(
           label: 'Fecha de alta',
           value: DateFormatters.formatDate(propietario.fechaAlta),
         ),
@@ -400,6 +411,7 @@ class _MascotasAsociadasCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     final mascotasAsync =
         ref.watch(mascotasByPropietarioIdProvider(propietarioId));
 
@@ -425,7 +437,7 @@ class _MascotasAsociadasCard extends ConsumerWidget {
                 child: Padding(
                   padding: EdgeInsets.all(VeteSpacing.lg),
                   child: CircularProgressIndicator(
-                    color: VeteColors.dark().accent,
+                    color: colors.accent,
                   ),
                 ),
               ),
@@ -455,6 +467,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return Padding(
       padding: EdgeInsets.all(VeteSpacing.xl),
       child: Column(
@@ -462,13 +475,13 @@ class _EmptyState extends StatelessWidget {
           Icon(
             Icons.pets_outlined,
             size: 64,
-            color: VeteColors.dark().textSecondary,
+            color: colors.textSecondary,
           ),
           SizedBox(height: VeteSpacing.md),
           Text(
             'Sin mascotas asociadas',
             style: TextStyle(
-              color: VeteColors.dark().textSecondary,
+              color: colors.textSecondary,
               fontSize: 16,
             ),
           ),
@@ -486,12 +499,13 @@ class _MascotasList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<VeteColors>()!;
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: mascotas.length,
       separatorBuilder: (context, index) => Divider(
-        color: VeteColors.dark().divider,
+        color: colors.divider,
         height: 1,
       ),
       itemBuilder: (context, index) {
@@ -499,12 +513,12 @@ class _MascotasList extends StatelessWidget {
         return ListTile(
           onTap: () => context.push('/mascotas/${mascota.id}'),
           leading: CircleAvatar(
-            backgroundColor: VeteColors.dark().surface,
+            backgroundColor: colors.surface,
             backgroundImage: (mascota.foto?.startsWith('http') ?? false)
                 ? NetworkImage(mascota.foto!)
                 : null,
             child: !(mascota.foto?.startsWith('http') ?? false)
-                ? Icon(Icons.pets, color: VeteColors.dark().textSecondary)
+                ? Icon(Icons.pets, color: colors.textSecondary)
                 : null,
           ),
           title: Text(mascota.nombre),

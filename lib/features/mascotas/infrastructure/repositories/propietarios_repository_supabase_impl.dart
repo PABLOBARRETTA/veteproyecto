@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/entities/enums.dart';
 import '../../domain/entities/propietario.dart';
 import '../../domain/repositories/i_propietarios_repository.dart';
 
@@ -102,6 +103,8 @@ class PropietariosRepositorySupabaseImpl implements IPropietariosRepository {
         'telefono': propietario.telefono,
         'email': propietario.email,
         'direccion': propietario.direccion,
+        'cuit': propietario.cuit,
+        'condicion_iva': propietario.condicionIva?.name,
         'estado': propietario.estado,
         'fecha_alta': propietario.fechaAlta.toIso8601String(),
         'fecha_baja': propietario.fechaBaja?.toIso8601String(),
@@ -115,10 +118,20 @@ class PropietariosRepositorySupabaseImpl implements IPropietariosRepository {
         telefono: row['telefono'] as String? ?? '',
         email: row['email'] as String?,
         direccion: row['direccion'] as String?,
+        cuit: row['cuit'] as String?,
+        condicionIva: _condicionIva(row['condicion_iva'] as String?),
         estado: row['estado'] as bool? ?? true,
         fechaAlta: _fecha(row['fecha_alta']) ?? DateTime.now(),
         fechaBaja: _fecha(row['fecha_baja']),
       );
+
+  CondicionIva? _condicionIva(String? valor) {
+    if (valor == null) return null;
+    for (final condicion in CondicionIva.values) {
+      if (condicion.name == valor) return condicion;
+    }
+    return null;
+  }
 
   DateTime? _fecha(dynamic valor) =>
       valor == null ? null : DateTime.parse(valor as String);

@@ -15,11 +15,23 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.
 import 'package:veteproyecto/features/consultas/domain/models/attachment_file.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/historia_clinica_page.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 
 import '../../../helpers/storage_test_helpers.dart';
 import '../../../helpers/supabase_test_helpers.dart';
 
 const _mascotaId = 'mascota-integration-1';
+
+final _vetUsuario = Usuario(
+  id: 'vet-integration-1',
+  nombre: 'Dr. García',
+  email: 'vet-integration@test.com',
+  rol: RolUsuario.veterinario,
+  activo: true,
+  fechaAlta: DateTime(2026, 1, 1),
+);
 
 /// Siembra una fila de 'historias_clinicas' en el backend simulado (ver
 /// [FakePostgrestBackend]) con el mismo formato (snake_case) que produce el
@@ -67,6 +79,15 @@ Future<void> _tapGuardar(WidgetTester tester) async {
   });
 }
 
+Future<void> _selectVeterinario(WidgetTester tester, String nombre) async {
+  final field = find.byKey(const Key('field_veterinario'));
+  await tester.ensureVisible(field);
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(nombre).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late FakePostgrestBackend backend;
 
@@ -86,6 +107,8 @@ void main() {
           supabaseStorageServiceProvider.overrideWithValue(
             FakeStorageService(backend.client),
           ),
+          usuarioActualProvider.overrideWithValue(_vetUsuario),
+          usuariosListProvider(null).overrideWith((ref) async => [_vetUsuario]),
           if (storageMonitor != null)
             storageMonitorProvider.overrideWithValue(storageMonitor),
         ],
@@ -117,8 +140,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Control anual');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await _tapGuardar(tester);
       await tester.pump();
       await tester.pumpAndSettle();
@@ -276,8 +298,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Consulta con PDF grande');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await tester.pumpAndSettle();
 
       final oversizedPdf = AttachmentFile(
@@ -318,8 +339,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Consulta con storage lleno');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await tester.pumpAndSettle();
 
       final image = AttachmentFile(
@@ -355,8 +375,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Consulta con PDF válido');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await tester.pumpAndSettle();
 
       final pdf = AttachmentFile(

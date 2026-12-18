@@ -9,6 +9,9 @@ import 'package:veteproyecto/features/consultas/domain/entities/consulta.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/consulta_estado.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
 import 'package:veteproyecto/features/consultas/presentation/pages/consulta_form_page.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 
 import '../../../../helpers/supabase_test_helpers.dart';
 
@@ -16,16 +19,45 @@ import '../../../../helpers/supabase_test_helpers.dart';
 /// `setUp()` para que cada test arranque con la tabla vacía.
 late FakePostgrestBackend backend;
 
-Widget _buildPage({String mascotaId = 'mascota-1', Consulta? existing}) {
+final _vetUsuario = Usuario(
+  id: 'vet-1',
+  nombre: 'Dr. García',
+  email: 'vet@test.com',
+  rol: RolUsuario.veterinario,
+  activo: true,
+  fechaAlta: DateTime(2026, 1, 1),
+);
+
+Widget _buildPage({
+  String mascotaId = 'mascota-1',
+  Consulta? existing,
+  Usuario? usuarioActual,
+  List<Usuario>? usuarios,
+}) {
+  final vets = usuarios ?? [_vetUsuario];
   return ProviderScope(
     overrides: [
       supabaseClientProvider.overrideWithValue(backend.client),
+      usuarioActualProvider.overrideWithValue(usuarioActual ?? _vetUsuario),
+      usuariosListProvider(null).overrideWith((ref) async => vets),
     ],
     child: MaterialApp(
       theme: AppTheme.darkTheme,
       home: ConsultaFormPage(mascotaId: mascotaId, existingConsulta: existing),
     ),
   );
+}
+
+Future<void> _selectVeterinario(WidgetTester tester, String nombre) async {
+  final field = find.byKey(const Key('field_veterinario'));
+  await tester.ensureVisible(field);
+  final dropdown =
+      tester.widget<DropdownButtonFormField<String>>(field);
+  if (dropdown.onChanged == null) return;
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(nombre).last);
+  await tester.pumpAndSettle();
 }
 
 /// Scrolls the button into view, then taps it.
@@ -118,28 +150,62 @@ void main() {
       expect(find.text('El motivo es requerido'), findsOneWidget);
     });
 
-    // ─── Tests 6-7: Veterinario validation ──────────────────────────────
-
-    testWidgets('should show validation error when veterinario is empty',
-        (tester) async {
-      await tester.pumpWidget(_buildPage());
-      await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const Key('field_motivo')), 'Control anual');
-      await _tapGuardar(tester);
-      expect(find.text('El veterinario es requerido'), findsOneWidget);
-    });
+    // ─── Tests 6-7: Veterinario ──────────────────────────────────────────
 
     testWidgets(
-        'should show validation error when veterinario has less than 2 chars',
+        'should lock veterinario selector to authenticated user in create mode',
         (tester) async {
-      await tester.pumpWidget(_buildPage());
+      await tester.pumpWidget(_buildPage(
+        usuarioActual: Usuario(
+          id: 'admin-1',
+          nombre: 'Admin',
+          email: 'admin@test.com',
+          rol: RolUsuario.administrador,
+          activo: true,
+          fechaAlta: DateTime(2026, 1, 1),
+        ),
+      ));
       await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const Key('field_motivo')), 'Control anual');
-      await tester.enterText(find.byKey(const Key('field_veterinario')), 'A');
-      await _tapGuardar(tester);
-      expect(find.text('Mínimo 2 caracteres'), findsOneWidget);
+
+      final dropdown = tester.widget<DropdownButtonFormField<String>>(
+          find.byKey(const Key('field_veterinario')));
+      expect(dropdown.onChanged, isNull);
+      expect(dropdown.initialValue, 'Admin');
+    });
+
+    testWidgets('should preserve original veterinarian when editing',
+        (tester) async {
+      final existing = Consulta(
+        id: 'consulta-1',
+        mascotaId: 'mascota-1',
+        fechaConsulta: DateTime(2026, 8, 6),
+        motivo: 'Control',
+        veterinario: 'Dra. Original',
+        veterinarioId: 'vet-original',
+        veterinarioMatricula: 'MAT-1',
+        adjuntos: const [],
+        estado: ConsultaEstado.pendiente,
+        activa: true,
+        fechaAlta: DateTime(2026, 8, 6),
+      );
+      await tester.pumpWidget(_buildPage(
+        existing: existing,
+        usuarioActual: Usuario(
+          id: 'admin-otro',
+          nombre: 'Admin Otro',
+          email: 'admin2@test.com',
+          rol: RolUsuario.administrador,
+          activo: true,
+          fechaAlta: DateTime(2026, 1, 1),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final dropdown = tester.widget<DropdownButtonFormField<String>>(
+          find.byKey(const Key('field_veterinario')));
+      expect(dropdown.onChanged, isNull);
+      expect(dropdown.initialValue, 'Dra. Original');
+      expect(find.text('Dra. Original'), findsWidgets);
     });
 
     // ─── Test 8: Field presence ──────────────────────────────────────────
@@ -160,8 +226,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Control anual');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await _tapGuardar(tester);
       expect(find.text('El motivo es requerido'), findsNothing);
       expect(find.text('Mínimo 3 caracteres'), findsNothing);
@@ -197,13 +262,13 @@ void main() {
           .widget<TextFormField>(find.byKey(const Key('field_tratamiento')));
       final sintomasField =
           tester.widget<TextFormField>(find.byKey(const Key('field_sintomas')));
-      final veterinarioField = tester
-          .widget<TextFormField>(find.byKey(const Key('field_veterinario')));
+      final veterinarioField = tester.widget<DropdownButtonFormField<String>>(
+          find.byKey(const Key('field_veterinario')));
 
       expect(diagnosticoField.enabled, isFalse);
       expect(tratamientoField.enabled, isFalse);
       expect(sintomasField.enabled, isFalse);
-      expect(veterinarioField.enabled, isFalse);
+      expect(veterinarioField.onChanged, isNull);
     });
 
     testWidgets('should enable observaciones field when estado=finalizada',
@@ -283,8 +348,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Vacuna anual');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await tester.enterText(
           find.byKey(const Key('field_lote_vacuna')), 'L-2026-42');
       await _tapGuardar(tester);
@@ -304,8 +368,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Control sin tipo');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Control sin tipo');
@@ -419,8 +482,7 @@ void main() {
           find.byKey(const Key('field_nombre_vacuna')), 'Rabia');
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Vacuna con nombre');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Vacuna con nombre');
@@ -538,8 +600,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Vacuna con próxima dosis');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Vacuna con próxima dosis');
@@ -687,8 +748,7 @@ void main() {
 
       await tester.enterText(
           find.byKey(const Key('field_motivo')), 'Desparasitación nueva');
-      await tester.enterText(
-          find.byKey(const Key('field_veterinario')), 'Dr. García');
+      await _selectVeterinario(tester, 'Dr. García');
       await _tapGuardar(tester);
 
       final saved = savedByMotivo('Desparasitación nueva');

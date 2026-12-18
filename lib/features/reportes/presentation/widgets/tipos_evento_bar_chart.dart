@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/features/consultas/domain/entities/tipo_evento.dart';
+import 'package:veteproyecto/features/consultas/presentation/extensions/tipo_evento_x.dart';
 
 /// Etiquetas compactas para el eje X del gráfico de tipos de evento.
 String etiquetaCortaTipoEvento(TipoEvento tipo) {

@@ -19,6 +19,12 @@ class Mascota {
   final DateTime fechaAlta;
   final DateTime? fechaBaja;
 
+  /// Datos del dueño resueltos por JOIN (opcionales). Pueden ser `null` cuando
+  /// la mascota se carga sin traer la relación de propietarios.
+  final String? propietarioNombre;
+  final String? propietarioApellido;
+  final String? propietarioDni;
+
   const Mascota({
     required this.id,
     required this.nombre,
@@ -32,7 +38,30 @@ class Mascota {
     this.estado = true,
     required this.fechaAlta,
     this.fechaBaja,
+    this.propietarioNombre,
+    this.propietarioApellido,
+    this.propietarioDni,
   });
+
+  /// Nombre completo del dueño (`"Juan Pérez"`), o `null` si no se resolvió.
+  String? get propietarioNombreCompleto {
+    final nombre = propietarioNombre?.trim() ?? '';
+    final apellido = propietarioApellido?.trim() ?? '';
+    final completo = '$nombre $apellido'.trim();
+    return completo.isEmpty ? null : completo;
+  }
+
+  /// Descripción legible del dueño para selectores, p. ej.
+  /// `"Juan Pérez (DNI: 12345678)"`. `null` si no hay datos del dueño.
+  String? get propietarioDescripcion {
+    final completo = propietarioNombreCompleto;
+    final dni = propietarioDni?.trim();
+    if (completo == null) {
+      return (dni == null || dni.isEmpty) ? null : 'DNI: $dni';
+    }
+    if (dni == null || dni.isEmpty) return completo;
+    return '$completo (DNI: $dni)';
+  }
 
   /// Mascota vacía para inicializar formularios.
   factory Mascota.empty() => Mascota(
@@ -100,6 +129,9 @@ class Mascota {
     String? foto,
     bool? estado,
     DateTime? fechaBaja,
+    String? propietarioNombre,
+    String? propietarioApellido,
+    String? propietarioDni,
   }) {
     return Mascota(
       id: id,
@@ -114,6 +146,9 @@ class Mascota {
       estado: estado ?? this.estado,
       fechaAlta: fechaAlta,
       fechaBaja: fechaBaja ?? this.fechaBaja,
+      propietarioNombre: propietarioNombre ?? this.propietarioNombre,
+      propietarioApellido: propietarioApellido ?? this.propietarioApellido,
+      propietarioDni: propietarioDni ?? this.propietarioDni,
     );
   }
 
@@ -132,7 +167,10 @@ class Mascota {
         other.propietarioId == propietarioId &&
         other.estado == estado &&
         other.fechaAlta == fechaAlta &&
-        other.fechaBaja == fechaBaja;
+        other.fechaBaja == fechaBaja &&
+        other.propietarioNombre == propietarioNombre &&
+        other.propietarioApellido == propietarioApellido &&
+        other.propietarioDni == propietarioDni;
   }
 
   @override
@@ -149,6 +187,9 @@ class Mascota {
         estado,
         fechaAlta,
         fechaBaja,
+        propietarioNombre,
+        propietarioApellido,
+        propietarioDni,
       );
 
   @override

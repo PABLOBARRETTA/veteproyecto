@@ -20,6 +20,10 @@ import 'package:veteproyecto/features/mascotas/domain/entities/mascota.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/mascotas_provider.dart';
 import 'package:veteproyecto/features/mascotas/presentation/providers/propietarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/usuario.dart';
 
 class _FakeStorageMonitor extends StorageMonitor {
   _FakeStorageMonitor() : super(readCurrentSize: () async => 0);
@@ -47,6 +51,7 @@ class _FakePdfService extends HistoriaClinicaPdfService {
     required Mascota mascota,
     Propietario? propietario,
     required List<Consulta> eventos,
+    Map<String, String> nombresVeterinarios = const {},
     bool compress = true,
   }) async {
     buildCalls++;
@@ -79,6 +84,14 @@ Propietario _makePropietario() => Propietario(
       fechaAlta: DateTime(2024, 1, 1),
     );
 
+List<Override> _permisosOverrides({bool crear = true, bool exportar = true}) => [
+      puedeProvider.overrideWith((ref, permiso) {
+        if (permiso == Permiso.historiaClinicaCrear) return crear;
+        if (permiso == Permiso.historiaClinicaExportar) return exportar;
+        return false;
+      }),
+    ];
+
 List<Override> _exportOverrides(_FakePdfService service) => [
       historiaClinicaPdfServiceProvider.overrideWithValue(service),
       mascotaByIdProvider('mascota-1').overrideWith(
@@ -87,7 +100,9 @@ List<Override> _exportOverrides(_FakePdfService service) => [
       getPropietarioByIdProvider('prop-1').overrideWith(
         (ref) async => _makePropietario(),
       ),
+      ..._permisosOverrides(exportar: true),
     ];
+
 
 Consulta _makeConsulta({
   String id = 'test-1',
@@ -120,6 +135,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => [],
               ),
@@ -160,6 +176,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => consultas,
               ),
@@ -210,8 +227,31 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => [],
+              ),
+              usuarioActualProvider.overrideWithValue(
+                Usuario(
+                  id: 'vet-1',
+                  nombre: 'Dr. Test',
+                  email: 'vet@test.com',
+                  rol: RolUsuario.veterinario,
+                  activo: true,
+                  fechaAlta: DateTime(2026, 1, 1),
+                ),
+              ),
+              usuariosListProvider(null).overrideWith(
+                (ref) async => [
+                  Usuario(
+                    id: 'vet-1',
+                    nombre: 'Dr. Test',
+                    email: 'vet@test.com',
+                    rol: RolUsuario.veterinario,
+                    activo: true,
+                    fechaAlta: DateTime(2026, 1, 1),
+                  ),
+                ],
               ),
               storageMonitorProvider.overrideWithValue(_FakeStorageMonitor()),
             ],
@@ -250,6 +290,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => [consulta],
               ),
@@ -287,6 +328,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => consultas,
               ),
@@ -350,6 +392,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => consultas,
               ),
@@ -396,6 +439,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              ..._permisosOverrides(),
               consultasByMascotaProvider('mascota-1').overrideWith(
                 (ref) async => consultas,
               ),

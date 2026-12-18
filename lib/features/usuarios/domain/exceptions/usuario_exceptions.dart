@@ -52,3 +52,20 @@ class AutobajaException extends UsuarioException {
     super.message = 'No puede darse de baja a sí mismo',
   ]);
 }
+
+/// No se pudo completar el envío del email de recuperación de contraseña.
+class RecuperacionPasswordException extends UsuarioException {
+  const RecuperacionPasswordException([
+    super.message =
+        'No pudimos enviar el email de recuperación. Intentá de nuevo en unos minutos.',
+  ]);
+}
+
+/// No se pudo fijar la nueva contraseña durante la recuperación.
+class RestablecerPasswordException extends UsuarioException {
+  const RestablecerPasswordException([
+    super.message =
+        'No pudimos actualizar la contraseña. El enlace puede haber expirado; '
+        'solicitá uno nuevo.',
+  ]);
+}

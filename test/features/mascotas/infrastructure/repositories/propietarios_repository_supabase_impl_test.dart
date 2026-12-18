@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veteproyecto/features/mascotas/domain/entities/enums.dart';
 import 'package:veteproyecto/features/mascotas/domain/entities/propietario.dart';
 import 'package:veteproyecto/features/mascotas/infrastructure/repositories/propietarios_repository_supabase_impl.dart';
 
@@ -37,6 +38,22 @@ void main() {
     await repository.update(original.copyWith(nombre: 'Anita'));
     expect((await repository.getById('p1'))!.nombre, 'Anita');
     expect(await repository.getById('no-existe'), isNull);
+  });
+
+  test('mapea cuit y condicion_iva de forma bidireccional', () async {
+    final original = propietario('p1', 'Ana', 'Pérez').copyWith(
+      cuit: '20123456789',
+      condicionIva: CondicionIva.responsableInscripto,
+    );
+
+    await repository.create(original);
+
+    expect(backend.rows.single['cuit'], '20123456789');
+    expect(backend.rows.single['condicion_iva'], 'responsableInscripto');
+
+    final recuperado = await repository.getById('p1');
+    expect(recuperado!.cuit, '20123456789');
+    expect(recuperado.condicionIva, CondicionIva.responsableInscripto);
   });
 
   test('baja lógica, reactivación y búsqueda mantienen la semántica Hive',

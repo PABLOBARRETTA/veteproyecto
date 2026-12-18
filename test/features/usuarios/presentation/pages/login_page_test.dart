@@ -129,6 +129,30 @@ void main() {
       expect(find.text('mascotas'), findsNothing);
     });
 
+    testWidgets('el botón de ojo muestra y oculta la contraseña',
+        (tester) async {
+      final fake = FakeIniciarSesionUseCase(usuario: buildUsuario());
+      await _pumpLogin(
+        tester,
+        notifier: buildSesionNotifier(iniciarSesion: fake),
+      );
+
+      TextField campoPassword() =>
+          tester.widget<TextField>(find.byType(TextField).at(1));
+
+      expect(campoPassword().obscureText, isTrue);
+
+      await tester.ensureVisible(find.byTooltip('Mostrar'));
+      await tester.tap(find.byTooltip('Mostrar'));
+      await tester.pump();
+      expect(campoPassword().obscureText, isFalse);
+
+      await tester.ensureVisible(find.byTooltip('Ocultar'));
+      await tester.tap(find.byTooltip('Ocultar'));
+      await tester.pump();
+      expect(campoPassword().obscureText, isTrue);
+    });
+
     testWidgets('campos vacíos se validan y no llaman al caso de uso',
         (tester) async {
       final fake = FakeIniciarSesionUseCase(usuario: buildUsuario());

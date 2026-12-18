@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,6 +14,8 @@ import 'package:veteproyecto/features/usuarios/application/providers/usuarios_pr
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  Env.validate();
 
   await Supabase.initialize(
     url: Env.supabaseUrl,
@@ -83,8 +85,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
       title: 'Vete Proyecto',
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
       routerConfig: router,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

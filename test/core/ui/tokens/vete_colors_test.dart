@@ -4,31 +4,31 @@ import 'package:veteproyecto/core/ui/tokens/vete_colors.dart';
 
 void main() {
   group('VeteColors', () {
-    test('dark() factory returns correct Kanagawa Dragon colors', () {
-      final colors = VeteColors.dark();
+    test('light() factory returns the official puntoVet palette', () {
+      final colors = VeteColors.light();
 
-      // Primarios
-      expect(colors.background, const Color(0xFF181820));
-      expect(colors.primary, const Color(0xFF938AA9));
-      expect(colors.accent, const Color(0xFF7FB4CA));
-      expect(colors.textPrimary, const Color(0xFFC5C9C5));
+      // Marca puntoVet
+      expect(colors.background, const Color(0xFFF8FAFC));
+      expect(colors.primary, const Color(0xFF0A2540));
+      expect(colors.accent, const Color(0xFF00B4D8));
+      expect(colors.textPrimary, const Color(0xFF0A2540));
 
       // Semánticos
-      expect(colors.success, const Color(0xFF76946A));
-      expect(colors.error, const Color(0xFFC34043));
-      expect(colors.warning, const Color(0xFFFFA066));
-      expect(colors.info, const Color(0xFF7FB4CA));
+      expect(colors.success, const Color(0xFF16A34A));
+      expect(colors.error, const Color(0xFFDC2626));
+      expect(colors.warning, const Color(0xFFD97706));
+      expect(colors.info, const Color(0xFF00B4D8));
 
       // Derivados
-      expect(colors.surface, const Color(0xFF1F1F28));
-      expect(colors.textSecondary, const Color(0xFF727169));
-      expect(colors.divider, const Color(0xFF2A2A37));
-      expect(colors.onPrimary, const Color(0xFF181820));
-      expect(colors.onAccent, const Color(0xFF181820));
+      expect(colors.surface, const Color(0xFFFFFFFF));
+      expect(colors.textSecondary, const Color(0xFF64748B));
+      expect(colors.divider, const Color(0xFFE2E8F0));
+      expect(colors.onPrimary, const Color(0xFFFFFFFF));
+      expect(colors.onAccent, const Color(0xFFFFFFFF));
     });
 
     test('copyWith() updates only specified fields', () {
-      final original = VeteColors.dark();
+      final original = VeteColors.light();
       final modified = original.copyWith(
         primary: const Color(0xFFFF0000),
         accent: const Color(0xFF00FF00),
@@ -42,7 +42,7 @@ void main() {
     });
 
     test('copyWith() without parameters returns identical colors', () {
-      final original = VeteColors.dark();
+      final original = VeteColors.light();
       final copy = original.copyWith();
 
       expect(copy.background, original.background);
@@ -52,8 +52,8 @@ void main() {
     });
 
     test('lerp() interpolates colors correctly', () {
-      final start = VeteColors.dark();
-      final end = VeteColors.dark().copyWith(
+      final start = VeteColors.light();
+      final end = VeteColors.light().copyWith(
         background: const Color(0xFFFFFFFF),
         primary: const Color(0xFF000000),
       );
@@ -68,8 +68,8 @@ void main() {
     });
 
     test('lerp() at t=0 returns start colors', () {
-      final start = VeteColors.dark();
-      final end = VeteColors.dark().copyWith(
+      final start = VeteColors.light();
+      final end = VeteColors.light().copyWith(
         background: const Color(0xFFFFFFFF),
       );
 
@@ -80,8 +80,8 @@ void main() {
     });
 
     test('lerp() at t=1 returns end colors', () {
-      final start = VeteColors.dark();
-      final end = VeteColors.dark().copyWith(
+      final start = VeteColors.light();
+      final end = VeteColors.light().copyWith(
         background: const Color(0xFFFFFFFF),
       );
 
@@ -92,7 +92,7 @@ void main() {
     });
 
     test('VeteColors is immutable', () {
-      final colors = VeteColors.dark();
+      final colors = VeteColors.light();
 
       // Verificar que sea const-compatible (no lanza en tiempo de compilación)
       expect(colors, isA<VeteColors>());

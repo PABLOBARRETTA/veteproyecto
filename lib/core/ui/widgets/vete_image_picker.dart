@@ -78,7 +78,7 @@ class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
 
   void _showError(String message) {
     if (!mounted) return;
-    final colors = VeteColors.dark();
+    final colors = Theme.of(context).extension<VeteColors>()!;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -103,7 +103,7 @@ class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
   }
 
   Widget _buildButton() {
-    final colors = VeteColors.dark();
+    final colors = Theme.of(context).extension<VeteColors>()!;
 
     return OutlinedButton.icon(
       onPressed: _pickImage,
@@ -126,7 +126,7 @@ class _VeteImagePickerState extends ConsumerState<VeteImagePicker> {
   }
 
   Widget _buildPreview() {
-    final colors = VeteColors.dark();
+    final colors = Theme.of(context).extension<VeteColors>()!;
     final image = _newBytes != null
         ? Image.memory(_newBytes!, fit: BoxFit.cover)
         : Image.network(
