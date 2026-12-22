@@ -28,6 +28,7 @@ class _UsuarioFormPageState extends ConsumerState<UsuarioFormPage> {
 
   RolUsuario _rol = RolUsuario.recepcionista;
   bool _activo = true;
+  bool _obscurePassword = true;
   bool _guardando = false;
   bool _cargando = false;
   String? _errorCarga;
@@ -234,7 +235,7 @@ class _UsuarioFormPageState extends ConsumerState<UsuarioFormPage> {
               TextFormField(
                 key: const Key('usuario-password'),
                 controller: _passwordController,
-                obscureText: true,
+                obscureText: _obscurePassword,
                 decoration: InputDecoration(
                   labelText: widget.isEdit
                       ? 'Nueva contraseña (opcional)'
@@ -243,6 +244,18 @@ class _UsuarioFormPageState extends ConsumerState<UsuarioFormPage> {
                       ? 'Dejar vacío para no cambiarla'
                       : 'Mínimo 8 caracteres',
                   border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    key: const Key('usuario-password-visibility'),
+                    onPressed: () {
+                      setState(() =>
+                          _obscurePassword = !_obscurePassword);
+                    },
+                    icon: Icon(_obscurePassword
+                        ? Icons.visibility
+                        : Icons.visibility_off),
+                    tooltip:
+                        _obscurePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                  ),
                 ),
                 validator: (v) {
                   if (!widget.isEdit) {

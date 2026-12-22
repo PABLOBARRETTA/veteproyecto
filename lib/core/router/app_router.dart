@@ -19,6 +19,10 @@ import 'package:veteproyecto/features/recordatorios/application/providers/record
 import 'package:veteproyecto/features/recordatorios/presentation/pages/configuracion_recordatorios_page.dart';
 import 'package:veteproyecto/features/recordatorios/presentation/pages/recordatorios_page.dart';
 import 'package:veteproyecto/features/reportes/presentation/pages/reportes_page.dart';
+import 'package:veteproyecto/features/caja/presentation/pages/caja_page.dart';
+import 'package:veteproyecto/features/cobros/presentation/pages/cobros_page.dart';
+import 'package:veteproyecto/features/pedidos_proveedores/presentation/pages/pedido_proveedor_form_page.dart';
+import 'package:veteproyecto/features/pedidos_proveedores/presentation/pages/pedidos_proveedores_page.dart';
 import 'package:veteproyecto/features/turnos/domain/entities/veterinario.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/agenda_page.dart';
 import 'package:veteproyecto/features/turnos/presentation/pages/turno_detail_page.dart';
@@ -158,8 +162,31 @@ List<RouteBase> construirRutas() {
           builder: (context, state) => const InventarioPage(),
         ),
         GoRoute(
+          path: '/pedidos-proveedores',
+          builder: (context, state) => const PedidosProveedoresPage(),
+          routes: [
+            GoRoute(
+              path: 'nuevo',
+              builder: (context, state) => const PedidoProveedorFormPage(),
+            ),
+            GoRoute(
+              path: ':id/editar',
+              builder: (context, state) =>
+                  PedidoProveedorFormPage(pedidoId: state.pathParameters['id']),
+            ),
+          ],
+        ),
+        GoRoute(
           path: '/ventas/nueva',
           builder: (context, state) => const NuevaVentaPage(),
+        ),
+        GoRoute(
+          path: '/cobros',
+          builder: (context, state) => const CobrosPage(),
+        ),
+        GoRoute(
+          path: '/caja',
+          builder: (context, state) => const CajaPage(),
         ),
         GoRoute(
           path: '/reportes',
@@ -285,7 +312,8 @@ class GoRouterRefreshStream extends ChangeNotifier {
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final refresh = GoRouterRefreshStream(ref.read(sesionProvider.notifier).stream);
+  final refresh =
+      GoRouterRefreshStream(ref.read(sesionProvider.notifier).stream);
   final router = GoRouter(
     initialLocation: '/mascotas',
     refreshListenable: refresh,
@@ -352,10 +380,28 @@ class HomeShell extends ConsumerWidget {
       selectedIcon: Icons.inventory_2,
     ),
     _NavItem(
+      route: '/pedidos-proveedores',
+      label: 'Pedidos',
+      icon: Icons.local_shipping_outlined,
+      selectedIcon: Icons.local_shipping,
+    ),
+    _NavItem(
       route: '/ventas/nueva',
       label: 'Vender',
       icon: Icons.point_of_sale_outlined,
       selectedIcon: Icons.point_of_sale,
+    ),
+    _NavItem(
+      route: '/cobros',
+      label: 'Cobros',
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long,
+    ),
+    _NavItem(
+      route: '/caja',
+      label: 'Caja',
+      icon: Icons.account_balance_wallet_outlined,
+      selectedIcon: Icons.account_balance_wallet,
     ),
     _NavItem(
       route: '/reportes',
@@ -390,8 +436,14 @@ class HomeShell extends ConsumerWidget {
         return MatrizPermisos.puede(rol, Permiso.recordatoriosVer);
       case '/inventario':
         return MatrizPermisos.puede(rol, Permiso.inventarioVer);
+      case '/pedidos-proveedores':
+        return MatrizPermisos.puede(rol, Permiso.pedidosProveedorVer);
       case '/ventas/nueva':
         return MatrizPermisos.puede(rol, Permiso.ventasCrear);
+      case '/cobros':
+        return MatrizPermisos.puede(rol, Permiso.cobrosVer);
+      case '/caja':
+        return MatrizPermisos.puede(rol, Permiso.cajaVer);
       case '/reportes':
         return MatrizPermisos.puede(rol, Permiso.reportesVer);
       case '/usuarios':
@@ -414,7 +466,7 @@ class HomeShell extends ConsumerWidget {
     return idx;
   }
 
-    Widget _badgeIcon(String clave, IconData icon, int cantidad, {Color? color}) {
+  Widget _badgeIcon(String clave, IconData icon, int cantidad, {Color? color}) {
     return Badge(
       key: Key(clave),
       isLabelVisible: cantidad > 0,
@@ -596,9 +648,8 @@ class _DesktopSidebar extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final item = items[index];
                   final selected = index == selectedIndex;
-                  final iconData = selected
-                      ? (item.selectedIcon ?? item.icon)
-                      : item.icon;
+                  final iconData =
+                      selected ? (item.selectedIcon ?? item.icon) : item.icon;
                   final iconWidget = item.conBadge
                       ? Badge(
                           key: Key(

@@ -1,4 +1,4 @@
-﻿import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
 /// Permiso requerido por ruta (REQ-093).
 ///
@@ -75,6 +75,25 @@ Permiso? permisoDeRuta(String location) {
   // Ventas
   if (s(0) == 'ventas') {
     return Permiso.ventasCrear;
+  }
+
+  // Cobros
+  if (s(0) == 'cobros') {
+    return Permiso.cobrosVer;
+  }
+
+  // Caja
+  if (s(0) == 'caja') {
+    return Permiso.cajaVer;
+  }
+
+  // Pedidos a proveedores
+  if (s(0) == 'pedidos-proveedores') {
+    if (s(1) == 'nuevo') return Permiso.pedidosProveedorCrear;
+    if (s(1).isNotEmpty && s(2) == 'editar') {
+      return Permiso.pedidosProveedorEditar;
+    }
+    return Permiso.pedidosProveedorVer;
   }
 
   // Usuarios

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -88,7 +88,8 @@ List<Override> _baseOverrides() => <Override>[
       mascotasPagedProvider.overrideWith(
         (ref, query) async => queryMascotas(mascotas: const [], query: query),
       ),
-      propietariosListProvider.overrideWith((ref) async => const <Propietario>[]),
+      propietariosListProvider
+          .overrideWith((ref) async => const <Propietario>[]),
       alertasProvider.overrideWith((ref) async => const <Alerta>[]),
       turnosRepositoryProvider.overrideWithValue(_FakeTurnosRepository()),
       veterinariosRepositoryProvider
@@ -114,14 +115,16 @@ void main() {
     });
 
     test('resuelve /propietarios/:id', () {
-      final match =
-          _plainRouter().configuration.findMatch(Uri.parse('/propietarios/abc-123'));
+      final match = _plainRouter()
+          .configuration
+          .findMatch(Uri.parse('/propietarios/abc-123'));
       expect(match.error, isNull);
       expect(match.fullPath, '/propietarios/:id');
     });
 
     test('resuelve /agenda', () {
-      final match = _plainRouter().configuration.findMatch(Uri.parse('/agenda'));
+      final match =
+          _plainRouter().configuration.findMatch(Uri.parse('/agenda'));
       expect(match.error, isNull);
       expect(match.fullPath, '/agenda');
     });
@@ -144,13 +147,36 @@ void main() {
       final router = _plainRouter();
       final inventario =
           router.configuration.findMatch(Uri.parse('/inventario'));
-      final venta =
-          router.configuration.findMatch(Uri.parse('/ventas/nueva'));
+      final venta = router.configuration.findMatch(Uri.parse('/ventas/nueva'));
 
       expect(inventario.error, isNull);
       expect(inventario.fullPath, '/inventario');
       expect(venta.error, isNull);
       expect(venta.fullPath, '/ventas/nueva');
+    });
+
+    test('resuelve /caja, /cobros y /pedidos-proveedores', () {
+      final router = _plainRouter();
+      final caja = router.configuration.findMatch(Uri.parse('/caja'));
+      final cobros = router.configuration.findMatch(Uri.parse('/cobros'));
+      final pedidos =
+          router.configuration.findMatch(Uri.parse('/pedidos-proveedores'));
+      final nuevo = router.configuration
+          .findMatch(Uri.parse('/pedidos-proveedores/nuevo'));
+      final editar = router.configuration
+          .findMatch(Uri.parse('/pedidos-proveedores/abc-123/editar'));
+
+      expect(caja.error, isNull);
+      expect(caja.fullPath, '/caja');
+      expect(cobros.error, isNull);
+      expect(cobros.fullPath, '/cobros');
+      expect(pedidos.error, isNull);
+      expect(pedidos.fullPath, '/pedidos-proveedores');
+      expect(nuevo.error, isNull);
+      expect(nuevo.fullPath, '/pedidos-proveedores/nuevo');
+      expect(editar.error, isNull);
+      expect(editar.fullPath, '/pedidos-proveedores/:id/editar');
+      expect(editar.pathParameters['id'], 'abc-123');
     });
 
     test('resuelve /reportes', () {
@@ -291,7 +317,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.descendant(of: find.byType(NavigationBar), matching: find.text('2')),
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('2')),
         findsOneWidget,
       );
       await tester.tap(find.descendant(

@@ -77,7 +77,8 @@ List<Override> _shellOverrides(List<Override> sesion) => <Override>[
       mascotasPagedProvider.overrideWith(
         (ref, query) async => queryMascotas(mascotas: const [], query: query),
       ),
-      propietariosListProvider.overrideWith((ref) async => const <Propietario>[]),
+      propietariosListProvider
+          .overrideWith((ref) async => const <Propietario>[]),
       alertasProvider.overrideWith((ref) async => const <Alerta>[]),
       turnosRepositoryProvider.overrideWithValue(_FakeTurnosRepository()),
       veterinariosRepositoryProvider
@@ -104,16 +105,14 @@ void main() {
       expect(permisoDeRuta('/propietarios/nuevo'), Permiso.clientesCrear);
       expect(permisoDeRuta('/propietarios/1/editar'), Permiso.clientesEditar);
       expect(permisoDeRuta('/agenda'), Permiso.turnosVer);
-      expect(
-          permisoDeRuta('/agenda/veterinarios'), Permiso.veterinariosVer);
+      expect(permisoDeRuta('/agenda/veterinarios'), Permiso.veterinariosVer);
       expect(permisoDeRuta('/agenda/veterinarios/1/editar'),
           Permiso.veterinariosEditar);
       expect(permisoDeRuta('/recordatorios'), Permiso.recordatoriosVer);
       expect(permisoDeRuta('/recordatorios/configuracion'),
           Permiso.recordatoriosConfigurar);
       expect(permisoDeRuta('/reportes'), Permiso.reportesVer);
-      expect(
-          permisoDeRuta('/consultas/nueva'), Permiso.historiaClinicaCrear);
+      expect(permisoDeRuta('/consultas/nueva'), Permiso.historiaClinicaCrear);
       expect(permisoDeRuta('/inventario'), Permiso.inventarioVer);
       expect(permisoDeRuta('/inventario/nuevo'), Permiso.inventarioCrear);
       expect(
@@ -125,6 +124,20 @@ void main() {
         Permiso.inventarioDarDeBaja,
       );
       expect(permisoDeRuta('/ventas/nueva'), Permiso.ventasCrear);
+      expect(permisoDeRuta('/cobros'), Permiso.cobrosVer);
+      expect(permisoDeRuta('/caja'), Permiso.cajaVer);
+      expect(
+        permisoDeRuta('/pedidos-proveedores'),
+        Permiso.pedidosProveedorVer,
+      );
+      expect(
+        permisoDeRuta('/pedidos-proveedores/nuevo'),
+        Permiso.pedidosProveedorCrear,
+      );
+      expect(
+        permisoDeRuta('/pedidos-proveedores/1/editar'),
+        Permiso.pedidosProveedorEditar,
+      );
       expect(permisoDeRuta('/usuarios'), Permiso.usuariosVer);
       expect(permisoDeRuta('/login'), isNull);
       expect(permisoDeRuta('/bootstrap'), isNull);
@@ -198,9 +211,23 @@ void main() {
       );
       expect(
         resolverRedireccion(
-          location: '/inventario/nuevo',
+          location: '/configuracion',
           hayUsuarios: true,
           usuario: recep,
+        ),
+        '/sin-permisos',
+      );
+
+      final vet = buildUsuario(
+        id: 'v-sin-permiso',
+        email: 'vsp@v.com',
+        rol: RolUsuario.veterinario,
+      );
+      expect(
+        resolverRedireccion(
+          location: '/ventas/nueva',
+          hayUsuarios: true,
+          usuario: vet,
         ),
         '/sin-permisos',
       );
@@ -253,8 +280,25 @@ void main() {
           hayUsuarios: true,
           usuario: vet,
         ),
-        isNull,
+        '/sin-permisos',
       );
+      for (final location in [
+        '/cobros',
+        '/caja',
+        '/pedidos-proveedores',
+        '/ventas/nueva',
+        '/inventario/nuevo',
+      ]) {
+        expect(
+          resolverRedireccion(
+            location: location,
+            hayUsuarios: true,
+            usuario: recep,
+          ),
+          isNull,
+          reason: location,
+        );
+      }
     });
   });
 
@@ -365,6 +409,52 @@ void main() {
       );
     });
 
+    testWidgets('recepcionista ve Pedidos, Cobros y Caja en nav',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesRecepcionista()),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Pedidos', 'Cobros', 'Caja']) {
+        expect(
+          find.descendant(
+              of: find.byType(NavigationBar), matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+    });
+
+    testWidgets('veterinario no ve Pedidos, Cobros ni Caja en nav',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: _shellOverrides(sesionOverridesVeterinario()),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_app(container));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Pedidos', 'Cobros', 'Caja']) {
+        expect(
+          find.descendant(
+              of: find.byType(NavigationBar), matching: find.text(label)),
+          findsNothing,
+          reason: label,
+        );
+      }
+    });
+
     testWidgets('admin navega a Reportes desde bottom nav', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -417,7 +507,8 @@ void main() {
       );
     });
 
-    testWidgets('cambio de rol del usuario logueado re-evalúa la navegación '
+    testWidgets(
+        'cambio de rol del usuario logueado re-evalúa la navegación '
         '(REQ-095)', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -497,7 +588,8 @@ void main() {
       expect(find.byType(LoginPage), findsOneWidget);
     });
 
-    testWidgets('Cerrar sesión desde HomeShell vuelve a /login y bloquea '
+    testWidgets(
+        'Cerrar sesión desde HomeShell vuelve a /login y bloquea '
         'rutas privadas (REQ-062)', (tester) async {
       final admin = buildUsuario();
       final repository = FakeUsuariosRepository(usuarios: [admin]);
@@ -533,4 +625,3 @@ void main() {
     });
   });
 }
-

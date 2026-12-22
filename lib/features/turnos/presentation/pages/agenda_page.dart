@@ -19,6 +19,7 @@ import 'package:veteproyecto/features/turnos/presentation/pages/turno_form_page.
 import 'package:veteproyecto/features/turnos/presentation/widgets/lista_espera_panel.dart';
 import 'package:veteproyecto/features/turnos/presentation/widgets/veterinario_dropdown.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
+import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/rol_usuario.dart';
 
 /// Vista activa de la agenda (04-design.md §9, REQ-008).
@@ -126,7 +127,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   /// invoca el caso de uso y publica la `PromocionPropuesta` resultante en
   /// `promocionPropuestaProvider`, que `ListaEsperaPanel` consume. No promueve
   /// a nadie: la confirmación sigue siendo explícita del operador (REQ-007).
-    Future<void> _cancelarTurno(Turno turno) async {
+  Future<void> _cancelarTurno(Turno turno) async {
     try {
       await ref.read(cancelTurnoUseCaseProvider).call(turno.id);
       ref.invalidate(promocionesDisponiblesProvider);
@@ -176,7 +177,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
         if (veterinario?.usuarioId != null)
           'veterinarioId': veterinario!.usuarioId!,
       };
-      final uri = Uri(path: '/consultas/nueva', queryParameters: queryParameters);
+      final uri =
+          Uri(path: '/consultas/nueva', queryParameters: queryParameters);
       context.push(uri.toString(), extra: turno.mascotaId);
     } catch (e) {
       if (!mounted) return;
@@ -199,16 +201,29 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
 
     final usuario = ref.watch(usuarioActualProvider);
     final veterinarioActual = ref.watch(veterinarioActualProvider);
-    final mostrarBannerPerfilNoVinculado =
-        usuario?.rol == RolUsuario.veterinario &&
+    final esVeterinario = usuario?.rol == RolUsuario.veterinario;
+    final mostrarBannerPerfilNoVinculado = esVeterinario &&
         veterinarioActual.hasValue &&
         veterinarioActual.value == null;
     final fecha = ref.watch(selectedDateProvider);
-    final veterinarioId = ref.watch(selectedVeterinarioIdProvider);
+    final veterinarioId = esVeterinario
+        ? (veterinarioActual.valueOrNull?.id ??
+            ref.watch(selectedVeterinarioIdProvider))
+        : ref.watch(selectedVeterinarioIdProvider);
     final rango = _rangoPara(_vista, fecha);
     final turnosAsync = ref.watch(turnosByRangoFechaProvider(rango));
-    final esperandoCount =
-        ref.watch(listaEsperaCandidatosProvider).valueOrNull?.length ?? 0;
+    final candidatosEspera =
+        ref.watch(listaEsperaCandidatosProvider).valueOrNull;
+    final esperandoCount = candidatosEspera?.length ?? 0;
+    final hayPacientesEnEspera = esVeterinario &&
+        (candidatosEspera?.any(
+              (c) =>
+                  c.veterinarioId == null || c.veterinarioId == veterinarioId,
+            ) ??
+            false);
+    final puedeCrearTurno = !hayPacientesEnEspera;
+    final puedeGestionarVeterinarios =
+        ref.watch(puedeProvider(Permiso.veterinariosVer));
 
     return Scaffold(
       appBar: VeteAppBar(
@@ -225,12 +240,13 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
               onPressed: _abrirListaEspera,
             ),
           ),
-          IconButton(
-            key: const Key('btn_veterinarios'),
-            tooltip: 'Veterinarios',
-            icon: const Icon(Icons.medical_information_outlined),
-            onPressed: () => context.push('/agenda/veterinarios'),
-          ),
+          if (puedeGestionarVeterinarios)
+            IconButton(
+              key: const Key('btn_veterinarios'),
+              tooltip: 'Veterinarios',
+              icon: const Icon(Icons.medical_information_outlined),
+              onPressed: () => context.push('/agenda/veterinarios'),
+            ),
         ],
       ),
       body: Column(
@@ -245,12 +261,38 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
               ),
               child: MaterialBanner(
                 key: const Key('banner_perfil_vet_no_vinculado'),
-                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                backgroundColor:
+                    Theme.of(context).colorScheme.secondaryContainer,
                 content: const Text(
                   'Tu usuario de veterinario no está vinculado a un perfil profesional todavía. Por ahora vas a ver los turnos de todos los profesionales.',
                 ),
                 leading: const Icon(Icons.info_outline),
                 actions: const [SizedBox.shrink()],
+              ),
+            ),
+          if (hayPacientesEnEspera)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                VeteSpacing.md,
+                VeteSpacing.md,
+                VeteSpacing.md,
+                0,
+              ),
+              child: MaterialBanner(
+                key: const Key('banner_lista_espera_vet'),
+                backgroundColor:
+                    Theme.of(context).colorScheme.secondaryContainer,
+                content: const Text(
+                  'Hay pacientes en lista de espera. Atendelos antes de cargar nuevos turnos.',
+                ),
+                leading: const Icon(Icons.hourglass_empty),
+                actions: [
+                  TextButton(
+                    key: const Key('btn_ver_lista_espera_banner'),
+                    onPressed: _abrirListaEspera,
+                    child: const Text('Ver lista'),
+                  ),
+                ],
               ),
             ),
           _buildCabecera(fecha),
@@ -268,8 +310,12 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                         .where((t) => t.veterinarioId == veterinarioId)
                         .toList();
                 return switch (_vista) {
-                  AgendaVista.diario =>
-                    _buildVistaDiaria(fecha, filtrados, rango),
+                  AgendaVista.diario => _buildVistaDiaria(
+                      fecha,
+                      filtrados,
+                      rango,
+                      puedeCrearTurno: puedeCrearTurno,
+                    ),
                   AgendaVista.semanal => _buildVistaSemanal(rango, filtrados),
                   AgendaVista.mensual => _buildVistaMensual(fecha, filtrados),
                 };
@@ -280,13 +326,16 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       ),
       floatingActionButton: FloatingActionButton(
         key: const Key('fab_nuevo_turno'),
-        onPressed: () => _abrirNuevoTurno(rango),
+        onPressed: puedeCrearTurno ? () => _abrirNuevoTurno(rango) : null,
+        tooltip: puedeCrearTurno ? 'Nuevo turno' : 'Hay pacientes en espera',
         child: const Icon(Icons.add),
       ),
     );
   }
 
   Widget _buildCabecera(DateTime fecha) {
+    final esVeterinario =
+        ref.watch(usuarioActualProvider)?.rol == RolUsuario.veterinario;
     return Padding(
       padding: const EdgeInsets.all(VeteSpacing.md),
       child: Column(
@@ -325,12 +374,14 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
             onSelectionChanged: (seleccion) =>
                 setState(() => _vista = seleccion.first),
           ),
-          const SizedBox(height: VeteSpacing.sm),
-          VeterinarioDropdown(
-            value: ref.watch(selectedVeterinarioIdProvider),
-            onChanged: (v) =>
-                ref.read(selectedVeterinarioIdProvider.notifier).state = v,
-          ),
+          if (!esVeterinario) ...[
+            const SizedBox(height: VeteSpacing.sm),
+            VeterinarioDropdown(
+              value: ref.watch(selectedVeterinarioIdProvider),
+              onChanged: (v) =>
+                  ref.read(selectedVeterinarioIdProvider.notifier).state = v,
+            ),
+          ],
         ],
       ),
     );
@@ -339,7 +390,12 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   static const int _horaInicioComercial = 7;
   static const int _horaFinComercial = 21;
 
-  Widget _buildVistaDiaria(DateTime fecha, List<Turno> turnos, _Rango rango) {
+  Widget _buildVistaDiaria(
+    DateTime fecha,
+    List<Turno> turnos,
+    _Rango rango, {
+    required bool puedeCrearTurno,
+  }) {
     final grupos = groupTurnosByHora(fecha, turnos);
     final horas = List<int>.generate(
       _horaFinComercial - _horaInicioComercial + 1,
@@ -360,7 +416,9 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: turnosHora.map((t) => _buildTurnoCard(t)).toList(),
                 ),
-          onTap: turnosHora.isEmpty ? () => _abrirNuevoTurno(rango) : null,
+          onTap: turnosHora.isEmpty && puedeCrearTurno
+              ? () => _abrirNuevoTurno(rango)
+              : null,
         );
       },
     );
@@ -470,8 +528,9 @@ class _TurnoCard extends ConsumerWidget {
       };
 
   Future<void> _recordarPorWhatsApp(BuildContext context, WidgetRef ref) async {
-    final mascota = ref.read(mascotaByIdProvider(turno.mascotaId)).valueOrNull ??
-        await ref.read(mascotaByIdProvider(turno.mascotaId).future);
+    final mascota =
+        ref.read(mascotaByIdProvider(turno.mascotaId)).valueOrNull ??
+            await ref.read(mascotaByIdProvider(turno.mascotaId).future);
     final propietario = mascota == null
         ? null
         : (ref

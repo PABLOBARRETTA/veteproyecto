@@ -741,8 +741,7 @@ void main() {
       await tester.tap(card);
       await tester.pumpAndSettle();
 
-      await tester
-          .ensureVisible(find.byKey(const Key('btn_confirmar_turno')));
+      await tester.ensureVisible(find.byKey(const Key('btn_confirmar_turno')));
       await tester.tap(find.byKey(const Key('btn_confirmar_turno')));
       await tester.pumpAndSettle();
       expect(repo.store['t1']!.estado, TurnoEstado.confirmado);
@@ -840,6 +839,78 @@ void main() {
         find.descendant(of: badgeFinder, matching: find.text('0')),
         findsNothing,
       );
+    });
+  });
+
+  group('AgendaPage — bloqueo de altas para veterinarios con lista de espera',
+      () {
+    Widget buildVetHarness(IListaEsperaRepository listaRepo) => _buildHarness(
+          turnosRepository: _FakeTurnosRepository(),
+          veterinariosRepository: _FakeVeterinariosRepository([
+            _vet('v1', 'Dra. Ana', usuarioId: 'u-vet'),
+          ]),
+          listaEsperaRepository: listaRepo,
+          usuario: buildUsuario(id: 'u-vet', rol: RolUsuario.veterinario),
+          ahora: hoy,
+        );
+
+    testWidgets('muestra banner y deshabilita FAB y franjas vacías',
+        (tester) async {
+      _ampliarViewport(tester);
+      final listaRepo = _FakeListaEsperaRepository([
+        ListaEsperaEntry(
+          id: 'e-vet',
+          mascotaId: 'm-e-vet',
+          veterinarioId: 'v1',
+          motivo: 'Vacuna pendiente',
+          fechaSolicitud: DateTime(2026, 10, 5, 9, 0),
+          estado: ListaEsperaEstado.esperando,
+        ),
+      ]);
+
+      await tester.pumpWidget(buildVetHarness(listaRepo));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('banner_lista_espera_vet')), findsOneWidget);
+      final fab = tester.widget<FloatingActionButton>(
+        find.byKey(const Key('fab_nuevo_turno')),
+      );
+      expect(fab.onPressed, isNull);
+      final franja = tester.widget<ListTile>(
+        find.byKey(const Key('franja_hora_10')),
+      );
+      expect(franja.onTap, isNull);
+    });
+
+    testWidgets('sin candidatos el veterinario puede cargar turnos',
+        (tester) async {
+      _ampliarViewport(tester);
+
+      await tester.pumpWidget(
+        buildVetHarness(_FakeListaEsperaRepository()),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaPage)),
+      );
+      container.read(selectedDateProvider.notifier).state = hoy;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('banner_lista_espera_vet')),
+        findsNothing,
+      );
+      final fab = tester.widget<FloatingActionButton>(
+        find.byKey(const Key('fab_nuevo_turno')),
+      );
+      expect(fab.onPressed, isNotNull);
+      final franja = tester.widget<ListTile>(
+        find.byKey(const Key('franja_hora_10')),
+      );
+      expect(franja.onTap, isNotNull);
     });
   });
 }

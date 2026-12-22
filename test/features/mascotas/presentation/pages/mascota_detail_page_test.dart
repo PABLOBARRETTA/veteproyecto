@@ -436,8 +436,7 @@ void main() {
   });
 
   group('MascotaDetailPage - REQ-094 permisos por rol', () {
-    testWidgets(
-        'Recepcionista: puede editar y ver HC, sin baja/reactivar',
+    testWidgets('Recepcionista: puede editar, ver HC y dar de baja',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -456,13 +455,12 @@ void main() {
       await tester.tap(find.byType(PopupMenuButton<String>));
       await tester.pumpAndSettle();
       expect(find.text('Editar'), findsOneWidget);
-      expect(find.text('Dar de baja'), findsNothing);
+      expect(find.text('Dar de baja'), findsOneWidget);
       expect(find.text('Reactivar'), findsNothing);
 
       expect(find.text('Historia Clínica'), findsOneWidget);
       expect(find.text('Vacunación'), findsOneWidget);
       expect(find.text('Desparasitaciones'), findsOneWidget);
     });
-
   });
 }

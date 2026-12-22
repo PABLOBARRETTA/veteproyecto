@@ -25,6 +25,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
   final _passwordController = TextEditingController();
 
   bool _cargando = false;
+  bool _obscurePassword = true;
   String? _error;
 
   @override
@@ -157,15 +158,28 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                     const SizedBox(height: VeteSpacing.md),
                     TextFormField(
                       controller: _passwordController,
-                      obscureText: true,
+                      obscureText: _obscurePassword,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) {
                         if (!_cargando) _crearAdministrador();
                       },
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Contraseña',
                         helperText: 'Mínimo 8 caracteres',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          key: const Key('bootstrap-password-visibility'),
+                          onPressed: () {
+                            setState(() =>
+                                _obscurePassword = !_obscurePassword);
+                          },
+                          icon: Icon(_obscurePassword
+                              ? Icons.visibility
+                              : Icons.visibility_off),
+                          tooltip: _obscurePassword
+                              ? 'Mostrar contraseña'
+                              : 'Ocultar contraseña',
+                        ),
                       ),
                       validator: (value) {
                         if (value == null ||

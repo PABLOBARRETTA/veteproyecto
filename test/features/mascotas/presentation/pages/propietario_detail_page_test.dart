@@ -745,8 +745,7 @@ void main() {
       expect(find.text('Dar de baja'), findsNothing);
     });
 
-    testWidgets(
-        'Recepcionista: puede editar pero no dar de baja cliente activo',
+    testWidgets('Recepcionista: puede editar y dar de baja cliente activo',
         (tester) async {
       await tester.pumpWidget(
         _wrapDetail(
@@ -766,7 +765,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Editar'), findsOneWidget);
-      expect(find.text('Dar de baja'), findsNothing);
+      expect(find.text('Dar de baja'), findsOneWidget);
     });
   });
 }
