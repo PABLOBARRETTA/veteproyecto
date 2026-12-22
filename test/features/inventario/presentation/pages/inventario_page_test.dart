@@ -7,6 +7,7 @@ import 'package:veteproyecto/features/inventario/application/providers/inventari
 import 'package:veteproyecto/features/inventario/domain/entities/medicamento.dart';
 import 'package:veteproyecto/features/inventario/domain/repositories/i_medicamentos_repository.dart';
 import 'package:veteproyecto/features/inventario/presentation/pages/inventario_page.dart';
+import 'package:veteproyecto/features/inventario/presentation/widgets/ajuste_masivo_precios_dialog.dart';
 import 'package:veteproyecto/features/inventario/presentation/widgets/medicamento_detalle_sheet.dart';
 import 'package:veteproyecto/features/inventario/presentation/widgets/medicamento_form_dialog.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
@@ -21,6 +22,7 @@ class _FakeMedicamentosRepository implements IMedicamentosRepository {
   Medicamento? creado;
   Medicamento? actualizado;
   final List<String> bajas = [];
+  final Map<String, double> preciosActualizados = {};
 
   @override
   Future<List<Medicamento>> getAll() async => List.of(medicamentos);
@@ -63,25 +65,41 @@ class _FakeMedicamentosRepository implements IMedicamentosRepository {
 
   @override
   Future<bool> reactivar(String id) async => true;
+
+  @override
+  Future<void> actualizarPrecios(Map<String, double> precios) async {
+    preciosActualizados.addAll(precios);
+    for (final entrada in precios.entries) {
+      final index = medicamentos.indexWhere((m) => m.id == entrada.key);
+      if (index != -1) {
+        medicamentos[index] =
+            medicamentos[index].copyWith(precio: entrada.value);
+      }
+    }
+  }
 }
 
 Medicamento _medicamento({
   required String id,
   required String nombre,
   String? codigoBarras,
+  String? laboratorio,
   double costoNeto = 0,
   double precio = 0,
   int stock = 10,
   int stockMinimo = 0,
+  bool activo = true,
 }) =>
     Medicamento(
       id: id,
       nombre: nombre,
       codigoBarras: codigoBarras,
+      laboratorio: laboratorio,
       costoNeto: costoNeto,
       precio: precio,
       stock: stock,
       stockMinimo: stockMinimo,
+      activo: activo,
       fechaAlta: DateTime(2026, 1, 1),
     );
 
@@ -166,6 +184,7 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(const Key('nuevo-medicamento-fab')), findsNothing);
+      expect(find.byKey(const Key('ajuste-masivo-button')), findsNothing);
     });
 
     testWidgets('filtra por nombre y calcula el preview IVA + IIBB en vivo',
@@ -362,6 +381,69 @@ void main() {
       expect(find.text(mensajeAccionDenegada), findsOneWidget);
       expect(resultado, isNull);
       expect(find.byType(MedicamentoFormDialog), findsOneWidget);
+    });
+
+    testWidgets('admin aplica ajuste masivo por laboratorio con vista previa',
+        (tester) async {
+      final repository = _FakeMedicamentosRepository([
+        _medicamento(
+          id: 'm-1',
+          nombre: 'Penicilina',
+          laboratorio: 'Lab Alfa',
+          precio: 100,
+        ),
+        _medicamento(
+          id: 'm-2',
+          nombre: 'Amoxicilina',
+          laboratorio: 'Lab Vet',
+          precio: 50,
+        ),
+        _medicamento(
+          id: 'm-3',
+          nombre: 'Ibuprofeno',
+          laboratorio: 'Lab Vet',
+          precio: 80,
+        ),
+        _medicamento(
+          id: 'm-4',
+          nombre: 'Inactivo',
+          laboratorio: 'Lab Vet',
+          precio: 200,
+          activo: false,
+        ),
+      ]);
+
+      await tester.pumpWidget(_pagina(sesionOverridesAdmin(), repository));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('ajuste-masivo-button')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('ajuste-masivo-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AjusteMasivoPreciosDialog), findsOneWidget);
+      await tester.tap(find.byKey(const Key('ajuste-masivo-laboratorio')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lab Vet').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('ajuste-masivo-valor')),
+        '10',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('ajuste-masivo-preview')), findsOneWidget);
+      expect(find.textContaining('2 medicamentos'), findsOneWidget);
+      expect(find.textContaining('55,00'), findsWidgets);
+      expect(find.textContaining('88,00'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('ajuste-masivo-aplicar')));
+      await tester.pumpAndSettle();
+
+      expect(repository.preciosActualizados, {'m-2': 55.0, 'm-3': 88.0});
+      expect(
+        find.textContaining('Precios actualizados para 2'),
+        findsOneWidget,
+      );
     });
   });
 }

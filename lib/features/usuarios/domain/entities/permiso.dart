@@ -40,6 +40,7 @@ enum Permiso {
   inventarioEditar,
   inventarioDarDeBaja,
   inventarioVerCostos,
+  inventarioAjusteMasivo,
   ventasCrear,
   ventasExportar,
   cobrosVer,

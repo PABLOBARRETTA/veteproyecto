@@ -9,4 +9,5 @@ abstract interface class IMedicamentosRepository {
   Future<Medicamento> update(Medicamento medicamento);
   Future<bool> darDeBaja(String id);
   Future<bool> reactivar(String id);
+  Future<void> actualizarPrecios(Map<String, double> precios);
 }

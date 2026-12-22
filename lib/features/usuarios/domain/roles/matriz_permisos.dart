@@ -58,6 +58,7 @@ abstract final class MatrizPermisos {
       Permiso.inventarioEditar,
       Permiso.inventarioDarDeBaja,
       Permiso.inventarioVerCostos,
+      Permiso.inventarioAjusteMasivo,
       Permiso.ventasCrear,
       Permiso.ventasExportar,
       Permiso.cobrosVer,

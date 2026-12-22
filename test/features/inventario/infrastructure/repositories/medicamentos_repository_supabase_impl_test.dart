@@ -79,4 +79,36 @@ void main() {
     expect(await repository.darDeBaja('no-existe'), isFalse);
     expect(await repository.reactivar('no-existe'), isFalse);
   });
+
+  test('actualizarPrecios persiste solo la columna precio', () async {
+    await repository.create(
+      Medicamento(
+        id: 'm-1',
+        nombre: 'Penicilina',
+        costoNeto: 100,
+        porcentajeGanancia: 20,
+        precio: 100,
+        fechaAlta: DateTime(2026, 1, 1),
+      ),
+    );
+    await repository.create(
+      Medicamento(
+        id: 'm-2',
+        nombre: 'Amoxicilina',
+        costoNeto: 50,
+        porcentajeGanancia: 20,
+        precio: 50,
+        fechaAlta: DateTime(2026, 1, 1),
+      ),
+    );
+
+    await repository.actualizarPrecios({'m-1': 110.5, 'm-2': 55.25});
+
+    expect((await repository.getById('m-1'))!.precio, 110.5);
+    expect((await repository.getById('m-2'))!.precio, 55.25);
+    expect(
+      backend.rows.firstWhere((r) => r['id'] == 'm-1')['porcentaje_ganancia'],
+      20,
+    );
+  });
 }

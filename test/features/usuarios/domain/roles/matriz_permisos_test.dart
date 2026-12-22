@@ -42,6 +42,7 @@ const Map<Permiso, List<bool>> _esperado = {
   Permiso.inventarioEditar: [true, false, true],
   Permiso.inventarioDarDeBaja: [true, false, true],
   Permiso.inventarioVerCostos: [true, false, true],
+  Permiso.inventarioAjusteMasivo: [true, false, true],
   Permiso.ventasCrear: [true, false, true],
   Permiso.ventasExportar: [true, false, true],
   Permiso.cobrosVer: [true, false, true],
@@ -64,15 +65,15 @@ const List<RolUsuario> _roles = [
 
 void main() {
   group('MatrizPermisos', () {
-    test('el catálogo tiene exactamente 49 permisos y la tabla los cubre', () {
-      expect(Permiso.values, hasLength(49));
+    test('el catálogo tiene exactamente 50 permisos y la tabla los cubre', () {
+      expect(Permiso.values, hasLength(50));
       expect(_esperado.keys.toSet(), Permiso.values.toSet());
     });
 
     for (var index = 0; index < _roles.length; index++) {
       final rol = _roles[index];
 
-      test('${rol.name}: matriz exhaustiva 49x1', () {
+      test('${rol.name}: matriz exhaustiva 50x1', () {
         for (final permiso in Permiso.values) {
           expect(
             MatrizPermisos.puede(rol, permiso),
@@ -144,6 +145,7 @@ void main() {
         Permiso.inventarioEditar,
         Permiso.inventarioDarDeBaja,
         Permiso.inventarioVerCostos,
+        Permiso.inventarioAjusteMasivo,
       ]) {
         expect(
           MatrizPermisos.puede(RolUsuario.veterinario, permiso),

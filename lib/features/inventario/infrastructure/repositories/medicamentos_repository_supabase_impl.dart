@@ -82,6 +82,16 @@ class MedicamentosRepositorySupabaseImpl implements IMedicamentosRepository {
     return true;
   }
 
+  @override
+  Future<void> actualizarPrecios(Map<String, double> precios) async {
+    for (final entrada in precios.entries) {
+      await _supabase
+          .from(tabla)
+          .update({'precio': entrada.value})
+          .eq('id', entrada.key);
+    }
+  }
+
   Map<String, dynamic> _mapMedicamento(Medicamento medicamento) => {
         'id': medicamento.id,
         'nombre': medicamento.nombre,

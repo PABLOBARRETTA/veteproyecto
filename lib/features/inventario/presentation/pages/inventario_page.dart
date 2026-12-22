@@ -5,10 +5,11 @@ import 'package:veteproyecto/core/errors/error_formatter.dart';
 import 'package:veteproyecto/core/ui/permisos_ui.dart';
 import 'package:veteproyecto/core/ui/tokens/tokens.dart';
 import 'package:veteproyecto/core/ui/widgets/widgets.dart';
-import 'package:veteproyecto/features/inventario/application/providers/inventario_provider.dart';
-import 'package:veteproyecto/features/inventario/domain/entities/medicamento.dart';
-import 'package:veteproyecto/features/inventario/presentation/widgets/medicamento_detalle_sheet.dart';
-import 'package:veteproyecto/features/inventario/presentation/widgets/medicamento_form_dialog.dart';
+import '../../application/providers/inventario_provider.dart';
+import '../../domain/entities/medicamento.dart';
+import '../widgets/ajuste_masivo_precios_dialog.dart';
+import '../widgets/medicamento_detalle_sheet.dart';
+import '../widgets/medicamento_form_dialog.dart';
 import 'package:veteproyecto/features/usuarios/application/providers/usuarios_provider.dart';
 import 'package:veteproyecto/features/usuarios/domain/entities/permiso.dart';
 
@@ -141,6 +142,57 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
     }
   }
 
+  Future<void> _abrirAjusteMasivo() async {
+    final puedeAjustar = ref.read(puedeProvider(Permiso.inventarioAjusteMasivo));
+    if (!puedeAjustar) {
+      mostrarAccionDenegada(context);
+      return;
+    }
+
+    final medicamentos = await ref.read(medicamentosTodosProvider.future);
+    if (!mounted) return;
+    final resultado = await showDialog<AjusteMasivoResultado>(
+      context: context,
+      builder: (context) => AjusteMasivoPreciosDialog(
+        medicamentos: medicamentos,
+        puedeGuardar: puedeAjustar,
+      ),
+    );
+    if (resultado == null || !mounted) return;
+
+    await ejecutarConPermiso(
+      context: context,
+      puede: ref.read(puedeProvider(Permiso.inventarioAjusteMasivo)),
+      accion: () async {
+        try {
+          await ref.read(ajustarPreciosPorLaboratorioUseCaseProvider).call(
+                laboratorio: resultado.laboratorio,
+                ajuste: resultado.ajuste,
+              );
+          ref.invalidate(medicamentosTodosProvider);
+          ref.invalidate(medicamentosActivosProvider);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Precios actualizados para ${resultado.preview.length} medicamentos de ${resultado.laboratorio}',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } catch (error) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(ErrorFormatter.toUserMessage(error)),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      },
+    );
+  }
+
   Future<void> _darDeBaja(Medicamento medicamento) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -202,9 +254,22 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
         ref.watch(puedeProvider(Permiso.inventarioDarDeBaja));
     final puedeVerCostos =
         ref.watch(puedeProvider(Permiso.inventarioVerCostos));
+    final puedeAjusteMasivo =
+        ref.watch(puedeProvider(Permiso.inventarioAjusteMasivo));
 
     return Scaffold(
-      appBar: const VeteAppBar(title: 'Inventario'),
+      appBar: VeteAppBar(
+        title: 'Inventario',
+        actions: [
+          if (puedeAjusteMasivo)
+            TextButton.icon(
+              key: const Key('ajuste-masivo-button'),
+              onPressed: _abrirAjusteMasivo,
+              icon: const Icon(Icons.tune),
+              label: const Text('Ajuste masivo'),
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(

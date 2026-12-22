@@ -8,6 +8,7 @@ import '../../domain/repositories/i_arca_comprobante_service.dart';
 import '../../domain/repositories/i_medicamentos_repository.dart';
 import '../../domain/repositories/i_ventas_repository.dart';
 import '../../domain/services/arca_draft_builder.dart';
+import '../../domain/usecases/ajustar_precios_por_laboratorio_usecase.dart';
 import '../../domain/usecases/crear_venta_usecase.dart';
 import '../../infrastructure/repositories/medicamentos_repository_supabase_impl.dart';
 import '../../infrastructure/repositories/ventas_repository_supabase_impl.dart';
@@ -29,6 +30,13 @@ final crearVentaUseCaseProvider = Provider<CrearVentaUseCase>((ref) {
   return CrearVentaUseCase(
     ref.read(ventasRepositoryProvider),
     ref.read(usuariosRepositoryProvider),
+  );
+});
+
+final ajustarPreciosPorLaboratorioUseCaseProvider =
+    Provider<AjustarPreciosPorLaboratorioUseCase>((ref) {
+  return AjustarPreciosPorLaboratorioUseCase(
+    ref.read(medicamentosRepositoryProvider),
   );
 });
 
